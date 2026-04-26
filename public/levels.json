@@ -1,0 +1,43 @@
+[
+  {
+    "id": 1,
+    "name": "Plaines",
+    "description": "Les plaines calmes... pour commencer.",
+    "mapFile": "map.json",
+    "difficulty": 1,
+    "enemyTypes": [
+      "grunt"
+    ],
+    "surviveTime": 300,
+    "worldSize": 2000,
+    "unlocked": true
+  },
+  {
+    "id": 2,
+    "name": "Foret Sombre",
+    "description": "Les arbres cachent des creatures rapides.",
+    "mapFile": "level_2.json",
+    "difficulty": 2,
+    "enemyTypes": [
+      "grunt",
+      "runner"
+    ],
+    "surviveTime": 300,
+    "worldSize": 3000,
+    "unlocked": true
+  },
+  {
+    "id": 3,
+    "name": "Donjon",
+    "description": "Murs etroits, ennemis nombreux.",
+    "mapFile": "level_3.json",
+    "difficulty": 3,
+    "enemyTypes": [
+      "grunt",
+      "runner"
+    ],
+    "surviveTime": 300,
+    "worldSize": 2500,
+    "unlocked": false
+  }
+]

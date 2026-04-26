@@ -1,0 +1,1150 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Void - Map Editor</title>
+<style>
+:root {
+  --bg: #0a0a14;
+  --panel: #12122a;
+  --panel2: #1a1a36;
+  --border: #252548;
+  --border-hi: #3a3a6e;
+  --accent: #44ccff;
+  --accent2: #3399dd;
+  --text: #d8d8e8;
+  --muted: #6e6e8a;
+  --dim: #44446a;
+  --red: #ff4466;
+  --green: #22cc66;
+  --orange: #ffaa33;
+  --yellow: #eedd44;
+  --purple: #aa66ff;
+  --pink: #ff44ff;
+  --blue: #4488ff;
+  --font: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --mono: 'Cascadia Code', 'Fira Code', 'Consolas', monospace;
+  --radius: 6px;
+  --sidebar-w: 280px;
+  --toolbar-h: 42px;
+  --statusbar-h: 28px;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  background: var(--bg); color: var(--text); font-family: var(--font);
+  display: flex; flex-direction: column; height: 100vh; overflow: hidden; user-select: none;
+}
+
+/* --- TITLEBAR --- */
+#titlebar {
+  height: var(--toolbar-h); background: var(--panel); border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; padding: 0 12px; gap: 2px; flex-shrink: 0; z-index: 20;
+}
+#titlebar .logo { font-size: 13px; font-weight: 700; color: var(--accent); margin-right: 16px; letter-spacing: 1px; }
+.tb-group { display: flex; gap: 1px; background: var(--border); border-radius: var(--radius); padding: 1px; }
+.tb-btn {
+  padding: 5px 10px; font-size: 11px; background: var(--panel2); border: none; color: var(--muted);
+  cursor: pointer; transition: all .12s; white-space: nowrap; font-family: var(--font);
+}
+.tb-btn:first-child { border-radius: 5px 0 0 5px; }
+.tb-btn:last-child { border-radius: 0 5px 5px 0; }
+.tb-btn:only-child { border-radius: 5px; }
+.tb-btn:hover { color: var(--text); background: var(--border); }
+.tb-btn.active { color: var(--accent); background: var(--border-hi); }
+.tb-btn .key { font-size: 8px; color: var(--dim); margin-left: 4px; font-family: var(--mono); vertical-align: 1px; }
+.tb-sep { width: 12px; }
+.tb-toggle { position: relative; }
+.tb-toggle.on { color: var(--accent); }
+.tb-toggle.on::after {
+  content: ''; position: absolute; bottom: 2px; left: 50%; transform: translateX(-50%);
+  width: 14px; height: 2px; background: var(--accent); border-radius: 1px;
+}
+#save-btn { color: var(--green); }
+#save-btn:hover { background: #1a3320; }
+.unsaved-dot { display: none; width: 6px; height: 6px; border-radius: 50%; background: var(--orange); margin-left: 4px; }
+.has-unsaved .unsaved-dot { display: inline-block; }
+.tb-right { margin-left: auto; display: flex; gap: 6px; align-items: center; }
+#zoom-display { font-size: 10px; color: var(--muted); font-family: var(--mono); min-width: 36px; text-align: center; }
+.back-link { color: var(--muted); font-size: 11px; text-decoration: none; padding: 4px 8px; }
+.back-link:hover { color: var(--accent); }
+
+/* --- MAIN LAYOUT --- */
+#main { display: flex; flex: 1; overflow: hidden; }
+
+/* --- LEFT SIDEBAR --- */
+#sidebar {
+  width: var(--sidebar-w); background: var(--panel); border-right: 1px solid var(--border);
+  display: flex; flex-direction: column; flex-shrink: 0; overflow: hidden;
+}
+.panel-header {
+  padding: 8px 14px; font-size: 10px; font-weight: 700; letter-spacing: 1.5px;
+  text-transform: uppercase; color: var(--dim); border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: space-between;
+}
+.panel-header .badge {
+  font-size: 9px; padding: 1px 6px; border-radius: 3px;
+  background: var(--border); color: var(--muted); font-weight: 400;
+}
+
+/* File section */
+.file-section { padding: 8px 12px; border-bottom: 1px solid var(--border); display: flex; gap: 6px; align-items: center; }
+.file-section select {
+  flex: 1; padding: 5px 8px; background: var(--bg); border: 1px solid var(--border);
+  color: var(--text); border-radius: var(--radius); font-size: 11px; font-family: var(--mono);
+}
+.icon-btn {
+  width: 28px; height: 28px; display: flex; align-items: center; justify-content: center;
+  background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius);
+  color: var(--muted); cursor: pointer; font-size: 13px; transition: all .12s;
+}
+.icon-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+/* Layers */
+.layers-section { border-bottom: 1px solid var(--border); }
+.layer-row {
+  display: flex; align-items: center; padding: 4px 12px; gap: 8px; cursor: pointer;
+  border-left: 3px solid transparent; transition: all .1s;
+}
+.layer-row:hover { background: rgba(68,204,255,0.04); }
+.layer-row.active { background: rgba(68,204,255,0.08); border-left-color: var(--accent); }
+.layer-eye {
+  width: 18px; height: 18px; display: flex; align-items: center; justify-content: center;
+  font-size: 11px; color: var(--muted); cursor: pointer; border-radius: 3px;
+}
+.layer-eye:hover { color: var(--accent); }
+.layer-eye.hidden { color: var(--dim); opacity: 0.4; }
+.layer-name { font-size: 11px; flex: 1; }
+.layer-badge {
+  font-size: 8px; padding: 1px 5px; border-radius: 2px; font-family: var(--mono);
+  background: var(--border); color: var(--dim);
+}
+
+/* Palette */
+.palette-section { flex: 1; display: flex; flex-direction: column; overflow: hidden; min-height: 0; }
+.palette-tabs {
+  display: flex; gap: 0; border-bottom: 1px solid var(--border); overflow-x: auto; flex-shrink: 0;
+}
+.palette-tab {
+  padding: 6px 10px; font-size: 10px; color: var(--muted); cursor: pointer;
+  border-bottom: 2px solid transparent; white-space: nowrap; transition: all .1s;
+}
+.palette-tab:hover { color: var(--text); }
+.palette-tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+#palette-scroll {
+  flex: 1; overflow-y: auto; padding: 6px;
+  scrollbar-width: thin; scrollbar-color: var(--border) transparent;
+}
+#palette-canvas { cursor: pointer; image-rendering: pixelated; display: block; }
+
+/* Tile preview */
+#tile-preview-area {
+  padding: 8px 12px; border-top: 1px solid var(--border); display: flex; align-items: center; gap: 10px;
+}
+#tile-preview { width: 48px; height: 48px; image-rendering: pixelated; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); }
+#tile-info { font-size: 10px; color: var(--muted); line-height: 1.5; }
+
+/* --- RIGHT PANEL (Collision) --- */
+#right-panel {
+  width: 200px; background: var(--panel); border-left: 1px solid var(--border);
+  display: flex; flex-direction: column; flex-shrink: 0; overflow-y: auto;
+  transition: width .2s;
+}
+#right-panel.collapsed { width: 0; border: none; overflow: hidden; }
+.coll-section { padding: 10px 12px; border-bottom: 1px solid var(--border); }
+.coll-tag {
+  display: flex; align-items: center; gap: 8px; padding: 5px 8px; margin-bottom: 3px;
+  border-radius: var(--radius); cursor: pointer; transition: all .12s;
+  border: 1px solid transparent;
+}
+.coll-tag:hover { background: rgba(255,255,255,0.03); }
+.coll-tag.active { border-color: currentColor; }
+.coll-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+.coll-label { font-size: 11px; flex: 1; }
+.coll-key { font-size: 8px; color: var(--dim); font-family: var(--mono); }
+
+/* Map size controls */
+.size-row { display: flex; gap: 6px; align-items: center; }
+.size-row label { font-size: 10px; color: var(--muted); width: 16px; }
+.size-row input {
+  width: 52px; padding: 3px 6px; background: var(--bg); border: 1px solid var(--border);
+  color: var(--text); border-radius: 3px; font-size: 11px; font-family: var(--mono);
+}
+.size-row .apply-btn {
+  padding: 3px 8px; font-size: 9px; background: var(--border); border: none;
+  color: var(--muted); border-radius: 3px; cursor: pointer; font-family: var(--font);
+}
+.size-row .apply-btn:hover { color: var(--accent); }
+
+/* --- MAP AREA --- */
+#map-area { flex: 1; position: relative; overflow: hidden; background: #08080f; }
+#map-canvas { image-rendering: pixelated; position: absolute; top: 0; left: 0; }
+#cursor-preview {
+  position: absolute; pointer-events: none; z-index: 4; image-rendering: pixelated;
+  border: 1px solid rgba(68,204,255,0.5); display: none; opacity: 0.7;
+}
+#rect-preview {
+  position: absolute; border: 2px dashed var(--accent); pointer-events: none; z-index: 5; display: none;
+  background: rgba(68,204,255,0.06);
+}
+
+/* --- MINIMAP --- */
+#minimap-wrap {
+  position: absolute; bottom: 8px; right: 8px; z-index: 15; border: 1px solid var(--border);
+  border-radius: var(--radius); overflow: hidden; background: var(--bg);
+  box-shadow: 0 4px 16px rgba(0,0,0,0.5);
+}
+#minimap { image-rendering: pixelated; display: block; cursor: pointer; }
+#minimap-viewport {
+  position: absolute; border: 1.5px solid var(--accent); pointer-events: none;
+  box-shadow: 0 0 6px rgba(68,204,255,0.3);
+}
+
+/* --- STATUSBAR --- */
+#statusbar {
+  height: var(--statusbar-h); background: var(--panel); border-top: 1px solid var(--border);
+  display: flex; align-items: center; padding: 0 12px; gap: 16px; font-size: 10px;
+  color: var(--muted); font-family: var(--mono); flex-shrink: 0;
+}
+.status-item { display: flex; align-items: center; gap: 4px; }
+.status-label { color: var(--dim); }
+.status-val { color: var(--text); }
+.status-sep { width: 1px; height: 14px; background: var(--border); }
+
+/* --- TOAST --- */
+#toast {
+  position: fixed; top: 56px; left: 50%; transform: translateX(-50%) translateY(-60px);
+  background: var(--panel2); border: 1px solid var(--border); border-radius: var(--radius);
+  padding: 8px 20px; font-size: 12px; z-index: 100; pointer-events: none;
+  opacity: 0; transition: all .3s cubic-bezier(.4,0,.2,1);
+  box-shadow: 0 4px 20px rgba(0,0,0,0.4);
+}
+#toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+#toast.success { border-color: var(--green); color: var(--green); }
+#toast.error { border-color: var(--red); color: var(--red); }
+#toast.info { border-color: var(--accent); color: var(--accent); }
+
+/* Scrollbar styling */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: var(--border-hi); }
+</style>
+</head>
+<body>
+
+<!-- TITLEBAR / TOOLBAR -->
+<div id="titlebar">
+  <span class="logo">VOID MAP EDITOR</span>
+
+  <div class="tb-group">
+    <button class="tb-btn active" id="tool-paint" onclick="setTool('paint')">&#x1F58C;<span class="key">B</span></button>
+    <button class="tb-btn" id="tool-rect" onclick="setTool('rect')">&#x25AE;<span class="key">R</span></button>
+    <button class="tb-btn" id="tool-erase" onclick="setTool('erase')">&#x2715;<span class="key">E</span></button>
+    <button class="tb-btn" id="tool-pick" onclick="setTool('pick')">&#x1F4A7;<span class="key">I</span></button>
+  </div>
+
+  <div class="tb-sep"></div>
+
+  <div class="tb-group">
+    <button class="tb-btn" id="tool-collision" onclick="setTool('collision')">&#x1F534;<span class="key">X</span></button>
+    <button class="tb-btn" id="tool-eraseCollision" onclick="setTool('eraseCollision')">&#x2B55;<span class="key">Z</span></button>
+  </div>
+
+  <div class="tb-sep"></div>
+
+  <div class="tb-group">
+    <button class="tb-btn tb-toggle on" id="tog-grid" onclick="toggleGrid()">&#x229E;</button>
+    <button class="tb-btn tb-toggle on" id="tog-coll" onclick="toggleCollision()">&#x1F536;</button>
+  </div>
+
+  <div class="tb-sep"></div>
+
+  <div class="tb-group">
+    <button class="tb-btn" onclick="doUndo()" title="Ctrl+Z">&#x21A9;</button>
+    <button class="tb-btn" onclick="doRedo()" title="Ctrl+Y">&#x21AA;</button>
+  </div>
+
+  <div class="tb-sep"></div>
+
+  <button class="tb-btn tb-group" id="save-btn" onclick="saveMap()">
+    &#x1F4BE; Sauver<span class="unsaved-dot"></span>
+  </button>
+
+  <div class="tb-right">
+    <button class="tb-btn tb-group" onclick="zoomTo(zoom - 0.5)">&#x2212;</button>
+    <span id="zoom-display">200%</span>
+    <button class="tb-btn tb-group" onclick="zoomTo(zoom + 0.5)">+</button>
+    <div class="tb-sep"></div>
+    <a class="back-link" href="/dev.html">&larr; Dev</a>
+  </div>
+</div>
+
+<!-- MAIN AREA -->
+<div id="main">
+  <!-- LEFT SIDEBAR -->
+  <div id="sidebar">
+    <!-- File -->
+    <div class="file-section">
+      <select id="map-file-select"></select>
+      <button class="icon-btn" onclick="newMap()" title="Nouveau">&#x1F4C4;</button>
+    </div>
+
+    <!-- Layers -->
+    <div class="layers-section">
+      <div class="panel-header">Layers</div>
+      <div id="layers-list"></div>
+    </div>
+
+    <!-- Palette -->
+    <div class="palette-section">
+      <div class="panel-header">
+        Tileset
+        <span class="badge" id="tileset-badge">Plains</span>
+      </div>
+      <div class="palette-tabs" id="palette-tabs"></div>
+      <div id="palette-scroll"><canvas id="palette-canvas"></canvas></div>
+      <div id="tile-preview-area">
+        <canvas id="tile-preview" width="48" height="48"></canvas>
+        <div id="tile-info">&mdash;</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAP CANVAS -->
+  <div id="map-area">
+    <canvas id="map-canvas"></canvas>
+    <div id="cursor-preview"></div>
+    <div id="rect-preview"></div>
+    <div id="minimap-wrap">
+      <canvas id="minimap" width="150" height="112"></canvas>
+      <div id="minimap-viewport"></div>
+    </div>
+  </div>
+
+  <!-- RIGHT PANEL (Collision + Settings) -->
+  <div id="right-panel">
+    <div class="panel-header">Collision</div>
+    <div class="coll-section" id="coll-tags-list"></div>
+
+    <div class="panel-header">Map</div>
+    <div class="coll-section">
+      <div class="size-row" style="margin-bottom:4px">
+        <label>W</label>
+        <input type="number" id="map-w" value="40" min="5" max="200">
+        <label>H</label>
+        <input type="number" id="map-h" value="30" min="5" max="200">
+        <button class="apply-btn" onclick="resizeMap()">OK</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- STATUSBAR -->
+<div id="statusbar">
+  <div class="status-item"><span class="status-label">Pos</span> <span class="status-val" id="st-pos">&mdash;</span></div>
+  <div class="status-sep"></div>
+  <div class="status-item"><span class="status-label">Layer</span> <span class="status-val" id="st-layer">Sol</span></div>
+  <div class="status-sep"></div>
+  <div class="status-item"><span class="status-label">Tool</span> <span class="status-val" id="st-tool">paint</span></div>
+  <div class="status-sep"></div>
+  <div class="status-item"><span class="status-label">Map</span> <span class="status-val" id="st-size">40x30</span></div>
+  <div class="status-sep"></div>
+  <div class="status-item"><span class="status-label">File</span> <span class="status-val" id="st-file">map.json</span></div>
+  <div class="status-sep"></div>
+  <div class="status-item" id="st-help" style="margin-left:auto;color:var(--dim)">
+    Shift+drag pan &middot; Molette zoom &middot; Clic droit efface &middot; Ctrl+S sauver &middot; Ctrl+Z undo
+  </div>
+</div>
+
+<!-- TOAST -->
+<div id="toast"></div>
+
+<script>
+// CONFIG
+const TILE = 16;
+const COLLISION_TAGS = [
+  { id: 'block_all',    label: 'Bloque tout',     color: '#ff4466', key: '1' },
+  { id: 'block_player', label: 'Bloque joueur',   color: '#44ccff', key: '2' },
+  { id: 'block_enemy',  label: 'Bloque ennemis',  color: '#ffaa33', key: '3' },
+  { id: 'water',        label: 'Eau',             color: '#4488ff', key: '4' },
+  { id: 'slow',         label: 'Ralentir',        color: '#aabb33', key: '5' },
+  { id: 'damage',       label: 'Degats',          color: '#ff44ff', key: '6' },
+];
+const TAG_COLORS = {};
+COLLISION_TAGS.forEach(function(t) { TAG_COLORS[t.id] = t.color; });
+
+const TILESETS = [
+  { name: 'Plains',        src: 'Assets/tilesets/plains.png' },
+  { name: 'Grass',         src: 'Assets/tilesets/grass.png' },
+  { name: 'Fences',        src: 'Assets/tilesets/fences.png' },
+  { name: 'Walls',         src: 'Assets/tilesets/walls/walls.png' },
+  { name: 'Decor',         src: 'Assets/tilesets/decor_16x16.png' },
+  { name: 'Water',         src: 'Assets/tilesets/water-sheet.png' },
+  { name: 'Water Decor',   src: 'Assets/tilesets/water_decorations.png' },
+  { name: 'Lillies',       src: 'Assets/tilesets/water_lillies.png' },
+  { name: 'Wood Floor',    src: 'Assets/tilesets/floors/wooden.png' },
+  { name: 'Carpet',        src: 'Assets/tilesets/floors/carpet.png' },
+  { name: 'Flooring',      src: 'Assets/tilesets/floors/flooring.png' },
+  { name: 'Door',          src: 'Assets/tilesets/walls/wooden_door.png' },
+  { name: 'Door B',        src: 'Assets/tilesets/walls/wooden_door_b.png' },
+];
+var LAYER_NAMES = ['Sol', 'Decor', 'Murs'];
+
+// STATE
+var mapW = 40, mapH = 30;
+var layers = [mkLayer(), mkLayer(), mkLayer()];
+var collisionLayer = mkCollisionLayer();
+var layerVisible = [true, true, true];
+var currentLayer = 0;
+var currentTool = 'paint';
+var activeCollisionTag = 'block_all';
+var showGrid = true;
+var showCollisions = true;
+var selTileset = 0, selTX = 0, selTY = 0;
+var camX = 0, camY = 0;
+var zoom = 2;
+var isPanning = false, panStartX = 0, panStartY = 0;
+var isPainting = false;
+var rectStart = null, rectEnd = null;
+var tilesetImages = {};
+var currentMapFile = 'map.json';
+var hasUnsaved = false;
+
+// Undo system
+var undoStack = [];
+var redoStack = [];
+var MAX_UNDO = 50;
+
+function mkLayer() { return new Array(mapW * mapH).fill(null); }
+function mkCollisionLayer() { return new Array(mapW * mapH).fill(null); }
+
+// UNDO / REDO
+function snapshotState() {
+  return {
+    layers: layers.map(function(l) { return l.map(function(c) { return c ? { ts:c.ts, tx:c.tx, ty:c.ty } : null; }); }),
+    collision: collisionLayer.map(function(c) { return c ? new Set(c) : null; }),
+    mapW: mapW, mapH: mapH,
+  };
+}
+function restoreSnapshot(snap) {
+  mapW = snap.mapW; mapH = snap.mapH;
+  layers = snap.layers; collisionLayer = snap.collision;
+  document.getElementById('map-w').value = mapW;
+  document.getElementById('map-h').value = mapH;
+}
+function pushUndo() {
+  undoStack.push(snapshotState());
+  if (undoStack.length > MAX_UNDO) undoStack.shift();
+  redoStack.length = 0;
+  markUnsaved();
+}
+function doUndo() {
+  if (undoStack.length === 0) return;
+  redoStack.push(snapshotState());
+  restoreSnapshot(undoStack.pop());
+  renderMap(); updateMinimap(); updateStatusBar();
+}
+function doRedo() {
+  if (redoStack.length === 0) return;
+  undoStack.push(snapshotState());
+  restoreSnapshot(redoStack.pop());
+  renderMap(); updateMinimap(); updateStatusBar();
+}
+window.doUndo = doUndo; window.doRedo = doRedo;
+
+function markUnsaved() {
+  hasUnsaved = true;
+  document.getElementById('save-btn').classList.add('has-unsaved');
+}
+function markSaved() {
+  hasUnsaved = false;
+  document.getElementById('save-btn').classList.remove('has-unsaved');
+}
+
+// TOAST
+var toastTimer = 0;
+function toast(msg, type) {
+  type = type || 'info';
+  var el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = 'show ' + type;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function() { el.className = ''; }, 2200);
+}
+
+// MAP FILE SELECT
+var mapFileSelect = document.getElementById('map-file-select');
+
+async function loadMapList() {
+  try {
+    var res = await fetch('/api/map-list');
+    if (!res.ok) throw 0;
+    var list = await res.json();
+    mapFileSelect.innerHTML = '';
+    list.forEach(function(f) {
+      var opt = document.createElement('option');
+      opt.value = f; opt.textContent = f;
+      if (f === currentMapFile) opt.selected = true;
+      mapFileSelect.appendChild(opt);
+    });
+    var nopt = document.createElement('option');
+    nopt.value = '__new__'; nopt.textContent = '+ Nouvelle map...';
+    mapFileSelect.appendChild(nopt);
+  } catch(e) {
+    mapFileSelect.innerHTML = '<option value="map.json">map.json</option>';
+  }
+}
+mapFileSelect.addEventListener('change', async function() {
+  if (mapFileSelect.value === '__new__') {
+    var name = prompt('Nom du fichier (sans .json):', 'level_2');
+    if (!name) { mapFileSelect.value = currentMapFile; return; }
+    currentMapFile = name.replace(/\.json$/, '') + '.json';
+    newMapSilent();
+    await loadMapList();
+    mapFileSelect.value = currentMapFile;
+    toast('Nouvelle map: ' + currentMapFile, 'info');
+    return;
+  }
+  currentMapFile = mapFileSelect.value;
+  await loadMapFromServer();
+});
+
+// LAYERS UI
+function buildLayersUI() {
+  var el = document.getElementById('layers-list');
+  el.innerHTML = '';
+  LAYER_NAMES.forEach(function(name, i) {
+    var row = document.createElement('div');
+    row.className = 'layer-row' + (i === currentLayer ? ' active' : '');
+    row.innerHTML =
+      '<div class="layer-eye ' + (layerVisible[i] ? '' : 'hidden') + '" data-i="' + i + '">&#x1F441;</div>' +
+      '<span class="layer-name">' + name + '</span>' +
+      '<span class="layer-badge">' + i + '</span>';
+    row.addEventListener('click', function(e) {
+      if (e.target.classList.contains('layer-eye')) {
+        layerVisible[i] = !layerVisible[i];
+        buildLayersUI(); renderMap();
+        return;
+      }
+      currentLayer = i;
+      buildLayersUI(); renderMap(); updateStatusBar();
+    });
+    el.appendChild(row);
+  });
+}
+
+// TILESET PALETTE
+var palCanvas = document.getElementById('palette-canvas');
+var palCtx = palCanvas.getContext('2d');
+var previewCanvas = document.getElementById('tile-preview');
+var previewCtx = previewCanvas.getContext('2d');
+
+function buildPaletteTabs() {
+  var el = document.getElementById('palette-tabs');
+  el.innerHTML = '';
+  TILESETS.forEach(function(ts, i) {
+    var tab = document.createElement('div');
+    tab.className = 'palette-tab' + (i === selTileset ? ' active' : '');
+    tab.textContent = ts.name;
+    tab.addEventListener('click', function() { selTileset = i; buildPaletteTabs(); drawPalette(); updateTilePreview(); });
+    el.appendChild(tab);
+  });
+  document.getElementById('tileset-badge').textContent = TILESETS[selTileset].name;
+}
+
+function loadTilesetImage(idx) {
+  return new Promise(function(resolve) {
+    if (tilesetImages[idx]) return resolve(tilesetImages[idx]);
+    var img = new Image();
+    img.onload = function() { tilesetImages[idx] = img; resolve(img); };
+    img.onerror = function() {
+      var c = document.createElement('canvas');
+      c.width = TILE; c.height = TILE;
+      var g = c.getContext('2d');
+      g.fillStyle = '#222'; g.fillRect(0, 0, TILE, TILE);
+      g.strokeStyle = '#444'; g.strokeRect(0, 0, TILE, TILE);
+      tilesetImages[idx] = c; resolve(c);
+    };
+    img.src = TILESETS[idx].src;
+  });
+}
+
+function drawPalette() {
+  var img = tilesetImages[selTileset]; if (!img) return;
+  var cols = Math.max(1, Math.floor(img.width / TILE));
+  var rows = Math.max(1, Math.floor(img.height / TILE));
+  var sc = 3;
+  palCanvas.width = cols * TILE * sc;
+  palCanvas.height = rows * TILE * sc;
+  palCtx.imageSmoothingEnabled = false;
+  palCtx.clearRect(0, 0, palCanvas.width, palCanvas.height);
+  palCtx.drawImage(img, 0, 0, palCanvas.width, palCanvas.height);
+  // Grid
+  palCtx.strokeStyle = 'rgba(255,255,255,0.08)';
+  palCtx.lineWidth = 1;
+  for (var x = 0; x <= cols; x++) { palCtx.beginPath(); palCtx.moveTo(x*TILE*sc,0); palCtx.lineTo(x*TILE*sc,palCanvas.height); palCtx.stroke(); }
+  for (var y = 0; y <= rows; y++) { palCtx.beginPath(); palCtx.moveTo(0,y*TILE*sc); palCtx.lineTo(palCanvas.width,y*TILE*sc); palCtx.stroke(); }
+  // Selection
+  palCtx.strokeStyle = '#44ccff'; palCtx.lineWidth = 2;
+  palCtx.strokeRect(selTX*TILE*sc, selTY*TILE*sc, TILE*sc, TILE*sc);
+  palCtx.strokeStyle = 'rgba(68,204,255,0.3)'; palCtx.lineWidth = 1;
+  palCtx.strokeRect(selTX*TILE*sc+2, selTY*TILE*sc+2, TILE*sc-4, TILE*sc-4);
+}
+
+palCanvas.addEventListener('click', function(e) {
+  var rect = palCanvas.getBoundingClientRect();
+  var img = tilesetImages[selTileset]; if (!img) return;
+  var sc = 3;
+  selTX = Math.min(Math.floor((e.clientX - rect.left) / (TILE * sc)), Math.floor(img.width / TILE) - 1);
+  selTY = Math.min(Math.floor((e.clientY - rect.top) / (TILE * sc)), Math.floor(img.height / TILE) - 1);
+  drawPalette(); updateTilePreview();
+});
+
+function updateTilePreview() {
+  var img = tilesetImages[selTileset]; if (!img) return;
+  previewCtx.imageSmoothingEnabled = false;
+  previewCtx.clearRect(0, 0, 48, 48);
+  previewCtx.drawImage(img, selTX * TILE, selTY * TILE, TILE, TILE, 0, 0, 48, 48);
+  document.getElementById('tile-info').innerHTML =
+    '<span style="color:var(--text)">' + TILESETS[selTileset].name + '</span><br>[' + selTX + ', ' + selTY + ']';
+}
+
+// COLLISION UI (Right Panel)
+function buildCollisionUI() {
+  var el = document.getElementById('coll-tags-list');
+  el.innerHTML = '';
+  COLLISION_TAGS.forEach(function(tag) {
+    var row = document.createElement('div');
+    row.className = 'coll-tag' + (tag.id === activeCollisionTag ? ' active' : '');
+    row.style.color = tag.color;
+    row.innerHTML =
+      '<div class="coll-dot" style="background:' + tag.color + '"></div>' +
+      '<span class="coll-label">' + tag.label + '</span>' +
+      '<span class="coll-key">' + tag.key + '</span>';
+    row.addEventListener('click', function() {
+      activeCollisionTag = tag.id;
+      buildCollisionUI();
+      setTool('collision');
+    });
+    el.appendChild(row);
+  });
+}
+
+// MAP CANVAS
+var mapCanvas = document.getElementById('map-canvas');
+var mapCtx = mapCanvas.getContext('2d');
+var mapArea = document.getElementById('map-area');
+var cursorPreview = document.getElementById('cursor-preview');
+var rectPreview = document.getElementById('rect-preview');
+
+function resizeCanvas() {
+  mapCanvas.width = mapArea.clientWidth;
+  mapCanvas.height = mapArea.clientHeight;
+  renderMap();
+}
+window.addEventListener('resize', resizeCanvas);
+
+function renderMap() {
+  var w = mapCanvas.width, h = mapCanvas.height;
+  var s = TILE * zoom;
+  mapCtx.imageSmoothingEnabled = false;
+  mapCtx.fillStyle = '#08080f'; mapCtx.fillRect(0, 0, w, h);
+
+  mapCtx.fillStyle = '#0e0e1a';
+  mapCtx.fillRect(-camX, -camY, mapW * s, mapH * s);
+
+  for (var li = 0; li < layers.length; li++) {
+    if (!layerVisible[li]) continue;
+    mapCtx.globalAlpha = li === currentLayer ? 1 : (li < currentLayer ? 0.5 : 0.25);
+    var layer = layers[li];
+    for (var y = 0; y < mapH; y++) {
+      for (var x = 0; x < mapW; x++) {
+        var cell = layer[y * mapW + x]; if (!cell) continue;
+        var img = tilesetImages[cell.ts]; if (!img) continue;
+        var dx = x * s - camX, dy = y * s - camY;
+        if (dx > w || dy > h || dx + s < 0 || dy + s < 0) continue;
+        mapCtx.drawImage(img, cell.tx * TILE, cell.ty * TILE, TILE, TILE, dx, dy, s, s);
+      }
+    }
+  }
+  mapCtx.globalAlpha = 1;
+
+  if (showGrid) {
+    mapCtx.strokeStyle = 'rgba(255,255,255,0.04)';
+    mapCtx.lineWidth = 1;
+    var sx = Math.floor(camX / s) * s, sy = Math.floor(camY / s) * s;
+    for (var gx = sx; gx <= camX + w; gx += s) {
+      var px = gx - camX;
+      mapCtx.beginPath(); mapCtx.moveTo(px, 0); mapCtx.lineTo(px, h); mapCtx.stroke();
+    }
+    for (var gy = sy; gy <= camY + h; gy += s) {
+      var py = gy - camY;
+      mapCtx.beginPath(); mapCtx.moveTo(0, py); mapCtx.lineTo(w, py); mapCtx.stroke();
+    }
+    mapCtx.strokeStyle = 'rgba(68,204,255,0.15)'; mapCtx.lineWidth = 2;
+    mapCtx.strokeRect(-camX, -camY, mapW * s, mapH * s);
+  }
+
+  if (showCollisions) {
+    var monoFont = getComputedStyle(document.body).getPropertyValue('--mono');
+    for (var y = 0; y < mapH; y++) {
+      for (var x = 0; x < mapW; x++) {
+        var tags = collisionLayer[y * mapW + x];
+        if (!tags || tags.size === 0) continue;
+        var dx = x * s - camX, dy = y * s - camY;
+        if (dx > w || dy > h || dx + s < 0 || dy + s < 0) continue;
+        var tagArr = Array.from(tags);
+        var first = tagArr[0];
+        var col = TAG_COLORS[first] || '#ff4466';
+        mapCtx.fillStyle = col + '30';
+        mapCtx.fillRect(dx, dy, s, s);
+        mapCtx.strokeStyle = col + 'aa';
+        mapCtx.lineWidth = 1.5;
+        mapCtx.strokeRect(dx + 0.5, dy + 0.5, s - 1, s - 1);
+        mapCtx.save();
+        mapCtx.beginPath();
+        mapCtx.rect(dx, dy, s, s);
+        mapCtx.clip();
+        mapCtx.strokeStyle = col + '22';
+        mapCtx.lineWidth = 1;
+        for (var d = -s; d < s * 2; d += 6) {
+          mapCtx.beginPath();
+          mapCtx.moveTo(dx + d, dy);
+          mapCtx.lineTo(dx + d + s, dy + s);
+          mapCtx.stroke();
+        }
+        mapCtx.restore();
+        if (s >= 20) {
+          mapCtx.fillStyle = '#fff';
+          mapCtx.font = Math.min(9, s * 0.3) + 'px ' + monoFont;
+          var label = tagArr.length > 1 ? tagArr.length + 'x' : tagArr[0].replace('block_', 'X');
+          mapCtx.fillText(label, dx + 2, dy + s - 3);
+        }
+      }
+    }
+  }
+}
+
+// MINIMAP
+var minimapCanvas = document.getElementById('minimap');
+var minimapCtx = minimapCanvas.getContext('2d');
+var minimapViewport = document.getElementById('minimap-viewport');
+
+function updateMinimap() {
+  var mw = 150;
+  var scale = mw / mapW;
+  var mh = Math.max(20, Math.ceil(mapH * scale));
+  minimapCanvas.width = mw; minimapCanvas.height = mh;
+  minimapCtx.imageSmoothingEnabled = false;
+  minimapCtx.fillStyle = '#0e0e1a'; minimapCtx.fillRect(0, 0, mw, mh);
+
+  for (var li = 0; li < layers.length; li++) {
+    if (!layerVisible[li]) continue;
+    var layer = layers[li];
+    for (var y = 0; y < mapH; y++) {
+      for (var x = 0; x < mapW; x++) {
+        var cell = layer[y * mapW + x]; if (!cell) continue;
+        var img = tilesetImages[cell.ts]; if (!img) continue;
+        minimapCtx.drawImage(img, cell.tx * TILE, cell.ty * TILE, TILE, TILE,
+          x * scale, y * scale, Math.ceil(scale), Math.ceil(scale));
+      }
+    }
+  }
+
+  if (showCollisions) {
+    for (var y = 0; y < mapH; y++) {
+      for (var x = 0; x < mapW; x++) {
+        var tags = collisionLayer[y * mapW + x];
+        if (!tags || tags.size === 0) continue;
+        var col = TAG_COLORS[Array.from(tags)[0]] || '#ff4466';
+        minimapCtx.fillStyle = col + '66';
+        minimapCtx.fillRect(x * scale, y * scale, Math.ceil(scale), Math.ceil(scale));
+      }
+    }
+  }
+
+  updateMinimapViewport();
+}
+
+function updateMinimapViewport() {
+  var mw = 150;
+  var scale = mw / mapW;
+  var s = TILE * zoom;
+  var vw = mapArea.clientWidth / s * scale;
+  var vh = mapArea.clientHeight / s * scale;
+  var vx = camX / s * scale;
+  var vy = camY / s * scale;
+  minimapViewport.style.left = Math.max(0, vx) + 'px';
+  minimapViewport.style.top = Math.max(0, vy) + 'px';
+  minimapViewport.style.width = Math.min(vw, mw) + 'px';
+  minimapViewport.style.height = Math.min(vh, minimapCanvas.height) + 'px';
+}
+
+minimapCanvas.addEventListener('mousedown', function(e) {
+  var rect = minimapCanvas.getBoundingClientRect();
+  var scale = 150 / mapW;
+  var s = TILE * zoom;
+  camX = ((e.clientX - rect.left) / scale - mapArea.clientWidth / s / 2) * s;
+  camY = ((e.clientY - rect.top) / scale - mapArea.clientHeight / s / 2) * s;
+  renderMap(); updateMinimapViewport();
+});
+
+// INTERACTION
+function getCellAt(e) {
+  var rect = mapCanvas.getBoundingClientRect();
+  var s = TILE * zoom;
+  var mx = e.clientX - rect.left + camX;
+  var my = e.clientY - rect.top + camY;
+  var cx = Math.floor(mx / s), cy = Math.floor(my / s);
+  if (cx < 0 || cy < 0 || cx >= mapW || cy >= mapH) return null;
+  return { cx: cx, cy: cy };
+}
+
+function paintCell(cx, cy) { layers[currentLayer][cy * mapW + cx] = { ts: selTileset, tx: selTX, ty: selTY }; }
+function eraseCell(cx, cy) { layers[currentLayer][cy * mapW + cx] = null; }
+function paintCollision(cx, cy) {
+  var idx = cy * mapW + cx;
+  if (!collisionLayer[idx]) collisionLayer[idx] = new Set();
+  collisionLayer[idx].add(activeCollisionTag);
+}
+function eraseCollision(cx, cy) { collisionLayer[cy * mapW + cx] = null; }
+function fillRect(x1, y1, x2, y2, erase) {
+  var minX = Math.max(0, Math.min(x1, x2)), maxX = Math.min(mapW-1, Math.max(x1, x2));
+  var minY = Math.max(0, Math.min(y1, y2)), maxY = Math.min(mapH-1, Math.max(y1, y2));
+  for (var y = minY; y <= maxY; y++)
+    for (var x = minX; x <= maxX; x++)
+      erase ? eraseCell(x, y) : paintCell(x, y);
+}
+
+var lastPaintedCell = null;
+function applyTool(e) {
+  var cell = getCellAt(e); if (!cell) return;
+  if (lastPaintedCell && lastPaintedCell.cx === cell.cx && lastPaintedCell.cy === cell.cy) return;
+  lastPaintedCell = cell;
+  if (currentTool === 'paint') paintCell(cell.cx, cell.cy);
+  else if (currentTool === 'erase') eraseCell(cell.cx, cell.cy);
+  else if (currentTool === 'collision') paintCollision(cell.cx, cell.cy);
+  else if (currentTool === 'eraseCollision') eraseCollision(cell.cx, cell.cy);
+  else if (currentTool === 'pick') {
+    var c = layers[currentLayer][cell.cy * mapW + cell.cx];
+    if (c) { selTileset = c.ts; selTX = c.tx; selTY = c.ty; buildPaletteTabs(); drawPalette(); updateTilePreview(); setTool('paint'); }
+  }
+  renderMap(); updateStatusPos(cell);
+}
+
+function updateStatusPos(cell) {
+  document.getElementById('st-pos').textContent = cell ? cell.cx + ', ' + cell.cy : '\u2014';
+}
+
+// Cursor preview
+function updateCursorPreview(e) {
+  if (currentTool !== 'paint') { cursorPreview.style.display = 'none'; return; }
+  var cell = getCellAt(e);
+  if (!cell) { cursorPreview.style.display = 'none'; return; }
+  var s = TILE * zoom;
+  cursorPreview.style.display = 'block';
+  cursorPreview.style.left = (cell.cx * s - camX) + 'px';
+  cursorPreview.style.top = (cell.cy * s - camY) + 'px';
+  cursorPreview.style.width = s + 'px';
+  cursorPreview.style.height = s + 'px';
+}
+
+// Rect preview
+function updateRectPreview(e) {
+  if (currentTool !== 'rect' || !rectStart) { rectPreview.style.display = 'none'; return; }
+  var cell = getCellAt(e); if (!cell) return;
+  rectEnd = cell;
+  var s = TILE * zoom;
+  var minX = Math.min(rectStart.cx, cell.cx), minY = Math.min(rectStart.cy, cell.cy);
+  var maxX = Math.max(rectStart.cx, cell.cx), maxY = Math.max(rectStart.cy, cell.cy);
+  rectPreview.style.display = 'block';
+  rectPreview.style.left = (minX * s - camX) + 'px';
+  rectPreview.style.top = (minY * s - camY) + 'px';
+  rectPreview.style.width = ((maxX - minX + 1) * s) + 'px';
+  rectPreview.style.height = ((maxY - minY + 1) * s) + 'px';
+  var count = (maxX - minX + 1) * (maxY - minY + 1);
+  document.getElementById('st-pos').textContent = (maxX-minX+1) + 'x' + (maxY-minY+1) + ' (' + count + ')';
+}
+
+// MOUSE EVENTS
+mapCanvas.addEventListener('mousedown', function(e) {
+  if (e.button === 1 || (e.button === 0 && e.shiftKey)) {
+    isPanning = true; panStartX = e.clientX + camX; panStartY = e.clientY + camY;
+    mapCanvas.style.cursor = 'grabbing'; e.preventDefault(); return;
+  }
+  if (e.button === 2) {
+    pushUndo(); isPainting = true; lastPaintedCell = null;
+    var cell = getCellAt(e);
+    if (cell) {
+      if (currentTool === 'collision' || currentTool === 'eraseCollision') eraseCollision(cell.cx, cell.cy);
+      else eraseCell(cell.cx, cell.cy);
+      renderMap();
+    }
+    return;
+  }
+  if (e.button === 0) {
+    if (currentTool === 'rect') {
+      pushUndo();
+      var cell = getCellAt(e); if (!cell) return;
+      rectStart = cell; rectEnd = cell;
+    } else {
+      pushUndo(); isPainting = true; lastPaintedCell = null; applyTool(e);
+    }
+  }
+});
+
+mapCanvas.addEventListener('mousemove', function(e) {
+  var cell = getCellAt(e);
+  updateStatusPos(cell);
+  updateCursorPreview(e);
+  if (isPanning) {
+    camX = panStartX - e.clientX; camY = panStartY - e.clientY;
+    renderMap(); updateMinimapViewport(); return;
+  }
+  if (currentTool === 'rect' && rectStart) { updateRectPreview(e); return; }
+  if (isPainting) {
+    if (e.buttons === 2) {
+      var cell2 = getCellAt(e);
+      if (cell2) {
+        if (currentTool === 'collision' || currentTool === 'eraseCollision') eraseCollision(cell2.cx, cell2.cy);
+        else eraseCell(cell2.cx, cell2.cy);
+        renderMap();
+      }
+    } else {
+      applyTool(e);
+    }
+  }
+});
+
+window.addEventListener('mouseup', function(e) {
+  if (isPanning) { isPanning = false; mapCanvas.style.cursor = 'crosshair'; }
+  isPainting = false; lastPaintedCell = null;
+  if (currentTool === 'rect' && rectStart && rectEnd) {
+    fillRect(rectStart.cx, rectStart.cy, rectEnd.cx, rectEnd.cy, e.button === 2);
+    rectStart = null; rectEnd = null;
+    rectPreview.style.display = 'none';
+    renderMap(); updateMinimap();
+  }
+  updateMinimap();
+});
+
+mapCanvas.addEventListener('contextmenu', function(e) { e.preventDefault(); });
+
+// Wheel = zoom (Ctrl) or pan
+mapCanvas.addEventListener('wheel', function(e) {
+  e.preventDefault();
+  if (e.ctrlKey) {
+    var rect = mapCanvas.getBoundingClientRect();
+    var mx = e.clientX - rect.left;
+    var my = e.clientY - rect.top;
+    var worldX = (mx + camX) / (TILE * zoom);
+    var worldY = (my + camY) / (TILE * zoom);
+    var delta = e.deltaY > 0 ? -0.25 : 0.25;
+    zoomTo(zoom + delta, worldX, worldY, mx, my);
+  } else {
+    if (e.shiftKey) camX += e.deltaY;
+    else { camX += e.deltaX; camY += e.deltaY; }
+    renderMap(); updateMinimapViewport();
+  }
+}, { passive: false });
+
+// ZOOM
+function zoomTo(newZoom, worldX, worldY, screenX, screenY) {
+  newZoom = Math.max(0.5, Math.min(6, newZoom));
+  if (worldX !== undefined) {
+    camX = worldX * TILE * newZoom - screenX;
+    camY = worldY * TILE * newZoom - screenY;
+  }
+  zoom = newZoom;
+  document.getElementById('zoom-display').textContent = Math.round(zoom * 100) + '%';
+  renderMap(); updateMinimapViewport();
+}
+window.zoomTo = zoomTo;
+
+// TOOLS
+function setTool(t) {
+  currentTool = t;
+  rectStart = null; rectEnd = null; rectPreview.style.display = 'none';
+  document.querySelectorAll('.tb-btn[id^="tool-"]').forEach(function(b) { b.classList.remove('active'); });
+  var btn = document.getElementById('tool-' + t);
+  if (btn) btn.classList.add('active');
+  if (t === 'collision' || t === 'eraseCollision') {
+    if (!showCollisions) { showCollisions = true; updateToggleStates(); renderMap(); }
+  }
+  document.getElementById('st-tool').textContent = t;
+  mapCanvas.style.cursor = t === 'pick' ? 'copy' : t === 'collision' ? 'cell' : 'crosshair';
+}
+window.setTool = setTool;
+
+function toggleGrid() {
+  showGrid = !showGrid;
+  updateToggleStates(); renderMap();
+}
+function toggleCollision() {
+  showCollisions = !showCollisions;
+  updateToggleStates(); renderMap();
+}
+function updateToggleStates() {
+  document.getElementById('tog-grid').classList.toggle('on', showGrid);
+  document.getElementById('tog-coll').classList.toggle('on', showCollisions);
+}
+window.toggleGrid = toggleGrid; window.toggleCollision = toggleCollision;
+
+function updateStatusBar() {
+  document.getElementById('st-layer').textContent = LAYER_NAMES[currentLayer];
+  document.getElementById('st-size').textContent = mapW + 'x' + mapH;
+  document.getElementById('st-file').textContent = currentMapFile;
+  document.getElementById('st-tool').textContent = currentTool;
+}
+
+function resizeMap() {
+  pushUndo();
+  var nw = Math.max(5, Math.min(200, +document.getElementById('map-w').value));
+  var nh = Math.max(5, Math.min(200, +document.getElementById('map-h').value));
+  var nl = [];
+  for (var li = 0; li < 3; li++) {
+    var a = [];
+    for (var y = 0; y < nh; y++)
+      for (var x = 0; x < nw; x++)
+        a.push(x < mapW && y < mapH ? layers[li][y * mapW + x] : null);
+    nl.push(a);
+  }
+  var nc = [];
+  for (var y = 0; y < nh; y++)
+    for (var x = 0; x < nw; x++)
+      nc.push(x < mapW && y < mapH ? collisionLayer[y * mapW + x] : null);
+  mapW = nw; mapH = nh; layers = nl; collisionLayer = nc;
+  renderMap(); updateMinimap(); updateStatusBar();
+  toast('Map redimensionnee: ' + mapW + 'x' + mapH, 'info');
+}
+window.resizeMap = resizeMap;
+
+function newMapSilent() {
+  mapW = +document.getElementById('map-w').value || 40;
+  mapH = +document.getElementById('map-h').value || 30;
+  layers = [mkLayer(), mkLayer(), mkLayer()];
+  collisionLayer = mkCollisionLayer();
+  camX = 0; camY = 0; undoStack.length = 0; redoStack.length = 0;
+  renderMap(); updateMinimap(); updateStatusBar(); markSaved();
+}
+function newMap() {
+  if (hasUnsaved && !confirm('Changements non sauvegardes. Continuer ?')) return;
+  newMapSilent();
+  toast('Nouvelle map', 'info');
+}
+window.newMap = newMap;
+
+// SAVE / LOAD
+function serializeMap() {
+  var coll = {};
+  for (var y = 0; y < mapH; y++)
+    for (var x = 0; x < mapW; x++) {
+      var tags = collisionLayer[y * mapW + x];
+      if (tags && tags.size > 0) coll[x + ',' + y] = Array.from(tags);
+    }
+  return {
+    version: 2, tileSize: TILE, width: mapW, height: mapH,
+    tilesets: TILESETS.map(function(t) { return t.src; }),
+    layers: layers.map(function(l) { return l.map(function(c) { return c ? [c.ts, c.tx, c.ty] : 0; }); }),
+    collisions: coll,
+  };
+}
+
+function deserializeMap(data) {
+  mapW = data.width; mapH = data.height;
+  document.getElementById('map-w').value = mapW;
+  document.getElementById('map-h').value = mapH;
+  layers = data.layers.map(function(l) { return l.map(function(c) { return c === 0 ? null : { ts: c[0], tx: c[1], ty: c[2] }; }); });
+  while (layers.length < 3) layers.push(mkLayer());
+  collisionLayer = mkCollisionLayer();
+  if (data.collisions) {
+    var entries = Object.entries(data.collisions);
+    for (var i = 0; i < entries.length; i++) {
+      var k = entries[i][0], v = entries[i][1];
+      if (k.indexOf(',') !== -1) {
+        var parts = k.split(',');
+        var cx = Number(parts[0]), cy = Number(parts[1]);
+        if (cx >= 0 && cx < mapW && cy >= 0 && cy < mapH)
+          collisionLayer[cy * mapW + cx] = new Set(v);
+      }
+    }
+  }
+  undoStack.length = 0; redoStack.length = 0;
+}
+
+async function saveMap() {
+  try {
+    var res = await fetch('/api/map-save', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ filename: currentMapFile, data: serializeMap() })
+    });
+    if (res.ok) {
+      markSaved(); await loadMapList();
+      toast('Sauvegarde: ' + currentMapFile, 'success');
+    } else throw 0;
+  } catch(e) {
+    var blob = new Blob([JSON.stringify(serializeMap(), null, 2)], { type: 'application/json' });
+    var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = currentMapFile; a.click();
+    toast('Telecharge (serveur indisponible)', 'error');
+  }
+}
+window.saveMap = saveMap;
+
+async function loadMapFromServer() {
+  try {
+    var res = await fetch('/maps/' + currentMapFile + '?' + Date.now());
+    if (!res.ok) throw 0;
+    deserializeMap(await res.json()); camX = 0; camY = 0;
+    renderMap(); updateMinimap(); updateStatusBar(); markSaved();
+    toast('Chargee: ' + currentMapFile, 'info');
+  } catch(e) {
+    toast('Pas de map: ' + currentMapFile, 'error');
+  }
+}
+
+// KEYBOARD
+window.addEventListener('keydown', function(e) {
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+  var key = e.key.toLowerCase();
+  if (key === 'b') setTool('paint');
+  else if (key === 'r') setTool('rect');
+  else if (key === 'e') setTool('erase');
+  else if (key === 'i') setTool('pick');
+  else if (key === 'x') setTool('collision');
+  else if (key === 'z' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); doUndo(); }
+  else if (key === 'y' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); doRedo(); }
+  else if (key === 'z' && !e.ctrlKey) setTool('eraseCollision');
+  else if (key === 'g') toggleGrid();
+  else if (key === 'c') toggleCollision();
+  else if (key === 's' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); saveMap(); }
+  else if (key >= '1' && key <= '6') {
+    var idx = parseInt(key) - 1;
+    if (idx < COLLISION_TAGS.length) {
+      activeCollisionTag = COLLISION_TAGS[idx].id;
+      buildCollisionUI();
+      setTool('collision');
+    }
+  }
+});
+
+window.addEventListener('beforeunload', function(e) {
+  if (hasUnsaved) { e.preventDefault(); e.returnValue = ''; }
+});
+
+// INIT
+(async function init() {
+  var p = [];
+  for (var i = 0; i < TILESETS.length; i++) p.push(loadTilesetImage(i));
+  await Promise.all(p);
+
+  buildPaletteTabs(); drawPalette(); updateTilePreview();
+  buildLayersUI(); buildCollisionUI();
+  resizeCanvas(); updateStatusBar();
+  await loadMapList();
+  await loadMapFromServer();
+  updateMinimap();
+})();
+</script>
+</body>
+</html>

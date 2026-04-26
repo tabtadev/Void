@@ -1,0 +1,14 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+
+# Assets (game works without them — falls back to colored rectangles)
+Assets/
+
+# Editor / OS
+.DS_Store
+Thumbs.db
+*.swp
+*.swo

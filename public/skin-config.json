@@ -1,0 +1,23 @@
+{
+  "player_idle": {
+    "scale": 3,
+    "hitboxRadius": 12,
+    "frameRate": 8
+  },
+  "player_run": {
+    "scale": 3,
+    "hitboxRadius": 12,
+    "frameRate": 12
+  },
+  "bat_fly": {
+    "scale": 0.35,
+    "hitboxRadius": 31,
+    "frameRate": 18
+  },
+  "_groups": {
+    "custom_1776285579875": [
+      "player_idle",
+      "player_run"
+    ]
+  }
+}

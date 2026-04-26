@@ -1,0 +1,1354 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Void — Entity Editor</title>
+<style>
+:root {
+  --bg: #0d0d1a; --panel: #1a1a2e; --border: #2a2a4e;
+  --accent: #44ccff; --text: #e0e0e0; --muted: #888;
+  --green: #22cc66; --red: #ff4466; --orange: #ffaa33; --purple: #aa44ff;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  background: var(--bg); color: var(--text);
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  display: flex; height: 100vh; overflow: hidden;
+}
+
+/* ── Sidebar ── */
+#sidebar {
+  width: 280px; min-width: 280px; background: var(--panel);
+  border-right: 1px solid var(--border); display: flex; flex-direction: column;
+}
+#sidebar-header {
+  padding: 16px; border-bottom: 1px solid var(--border);
+}
+#sidebar-header h2 { font-size: 16px; color: var(--accent); margin-bottom: 10px; }
+#filter-row { display: flex; gap: 6px; margin-bottom: 8px; }
+#filter-row select, #filter-row input {
+  flex: 1; background: var(--bg); color: var(--text); border: 1px solid var(--border);
+  padding: 5px 8px; border-radius: 4px; font-size: 12px;
+}
+#btn-row { display: flex; gap: 6px; }
+.btn {
+  padding: 6px 12px; border: 1px solid var(--border); border-radius: 4px;
+  background: var(--panel); color: var(--text); cursor: pointer;
+  font-size: 12px; transition: all 0.15s;
+}
+.btn:hover { border-color: var(--accent); color: var(--accent); }
+.btn-green { border-color: var(--green); color: var(--green); }
+.btn-green:hover { background: var(--green); color: #000; }
+.btn-red { border-color: var(--red); color: var(--red); }
+.btn-red:hover { background: var(--red); color: #fff; }
+
+#entity-list {
+  flex: 1; overflow-y: auto; padding: 8px;
+}
+.entity-item {
+  padding: 10px 12px; border-radius: 6px; cursor: pointer;
+  border: 1px solid transparent; margin-bottom: 4px;
+  transition: all 0.15s; display: flex; justify-content: space-between; align-items: center;
+}
+.entity-item:hover { background: var(--bg); border-color: var(--border); }
+.entity-item.active { background: var(--bg); border-color: var(--accent); }
+.entity-name { font-size: 13px; font-weight: 500; }
+.entity-cat {
+  font-size: 10px; padding: 1px 6px; border-radius: 3px;
+  font-weight: 600; text-transform: uppercase;
+}
+.cat-player { background: var(--accent); color: #000; }
+.cat-enemy { background: var(--red); color: #fff; }
+.cat-npc { background: var(--green); color: #000; }
+.cat-item { background: var(--orange); color: #000; }
+.cat-trigger { background: var(--purple); color: #fff; }
+.cat-projectile { background: #ffee44; color: #000; }
+
+/* ── Main Panel ── */
+#main {
+  flex: 1; display: flex; flex-direction: column; overflow: hidden;
+}
+#toolbar {
+  padding: 10px 20px; border-bottom: 1px solid var(--border);
+  display: flex; justify-content: space-between; align-items: center;
+}
+#toolbar h3 { font-size: 14px; color: var(--muted); }
+#save-status { font-size: 12px; color: var(--muted); }
+
+#editor-area {
+  flex: 1; display: flex; overflow: hidden;
+}
+#props-panel {
+  flex: 1; overflow-y: auto; padding: 20px; max-width: 600px;
+}
+#preview-panel {
+  width: 320px; min-width: 320px; border-left: 1px solid var(--border);
+  display: flex; flex-direction: column; align-items: center; padding: 20px;
+}
+
+/* ── Form Elements ── */
+.section { margin-bottom: 24px; }
+.section-title {
+  font-size: 13px; font-weight: 600; color: var(--accent);
+  text-transform: uppercase; letter-spacing: 0.5px;
+  margin-bottom: 12px; padding-bottom: 6px;
+  border-bottom: 1px solid var(--border);
+}
+.field { margin-bottom: 12px; }
+.field label {
+  display: block; font-size: 12px; color: var(--muted);
+  margin-bottom: 4px; font-weight: 500;
+}
+.field input, .field select, .field textarea {
+  width: 100%; background: var(--bg); color: var(--text);
+  border: 1px solid var(--border); padding: 7px 10px;
+  border-radius: 4px; font-size: 13px; font-family: inherit;
+}
+.field input:focus, .field select:focus {
+  outline: none; border-color: var(--accent);
+}
+.field-row { display: flex; gap: 10px; }
+.field-row .field { flex: 1; }
+
+/* ── Preview Canvas ── */
+#preview-canvas-el {
+  border: 1px solid var(--border); border-radius: 8px;
+  image-rendering: pixelated; image-rendering: crisp-edges;
+  margin-bottom: 10px;
+}
+#preview-info-grid {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px;
+  font-size: 11px; width: 100%; margin-bottom: 10px;
+  padding: 8px; background: var(--bg); border-radius: 6px;
+}
+#preview-info-grid .lbl { color: var(--muted); }
+#preview-info-grid .val { text-align: right; font-family: monospace; color: var(--accent); }
+
+/* ── Visual Sliders (entity-level) ── */
+.visual-sliders {
+  background: var(--bg); border: 1px solid var(--border);
+  border-radius: 6px; padding: 10px; margin-bottom: 12px;
+}
+.visual-sliders-title {
+  font-size: 11px; color: var(--accent); text-transform: uppercase;
+  letter-spacing: 0.5px; margin-bottom: 8px;
+}
+.skin-slider-row { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.skin-slider-row label { font-size: 11px; color: var(--muted); width: 100px; flex-shrink: 0; }
+.skin-slider-row input[type="range"] {
+  -webkit-appearance: none; flex: 1; height: 5px;
+  background: var(--border); border-radius: 3px; outline: none;
+}
+.skin-slider-row input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 14px; height: 14px;
+  background: var(--accent); border-radius: 50%; cursor: pointer;
+}
+.skin-slider-row .sval {
+  font-family: monospace; font-size: 12px; color: var(--accent); width: 40px; text-align: right;
+}
+
+/* ── Animation List ── */
+.anim-item {
+  border: 1px solid var(--border); border-radius: 6px;
+  margin-bottom: 6px; overflow: hidden;
+  transition: border-color 0.15s;
+}
+.anim-item.active { border-color: var(--orange); }
+.anim-header {
+  display: flex; align-items: center; gap: 8px;
+  padding: 8px 10px; background: var(--panel); cursor: pointer;
+}
+.anim-item.active .anim-header { background: #1a1200; }
+.anim-header:hover { background: var(--bg); }
+.anim-item.active .anim-header:hover { background: #201400; }
+.anim-key-input {
+  flex: 1; background: transparent; color: var(--text);
+  border: none; border-bottom: 1px solid var(--border);
+  font-size: 13px; font-family: monospace; outline: none; padding: 1px 2px;
+  min-width: 0;
+}
+.anim-key-input:focus { border-bottom-color: var(--orange); }
+.anim-fps-row { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
+.anim-fps-row span.lbl { font-size: 10px; color: var(--muted); }
+.anim-fps-row input[type="range"] {
+  -webkit-appearance: none; width: 70px; height: 4px;
+  background: var(--border); border-radius: 2px; outline: none;
+}
+.anim-fps-row input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 12px; height: 12px;
+  background: var(--orange); border-radius: 50%; cursor: pointer;
+}
+.anim-fps-val { font-size: 11px; font-family: monospace; color: var(--orange); width: 22px; text-align: right; flex-shrink: 0; }
+.anim-frame-badge {
+  font-size: 10px; padding: 1px 6px; border-radius: 3px;
+  background: var(--border); color: var(--muted); flex-shrink: 0;
+}
+.anim-item.active .anim-frame-badge { background: var(--orange); color: #000; }
+.anim-remove { color: var(--red); cursor: pointer; font-size: 14px; padding: 0 2px; flex-shrink: 0; }
+.anim-remove:hover { color: #fff; }
+
+/* ── Animation Conditions ── */
+.anim-cond-body {
+  padding: 8px 10px 10px; background: #08081a;
+  border-top: 1px solid var(--border);
+}
+.anim-cond-options {
+  display: flex; align-items: center; gap: 6px; margin-bottom: 7px; flex-wrap: wrap;
+}
+.anim-cond-options .lbl { font-size: 10px; color: var(--muted); }
+.anim-priority-input {
+  width: 42px; background: var(--panel); color: var(--text);
+  border: 1px solid var(--border); border-radius: 3px;
+  font-size: 11px; padding: 2px 4px; font-family: monospace;
+}
+.cond-select {
+  background: var(--panel); color: var(--text);
+  border: 1px solid var(--border); border-radius: 3px;
+  font-size: 11px; padding: 2px 4px; cursor: pointer;
+}
+.anim-cond-list { margin-bottom: 6px; }
+.cond-row {
+  display: flex; align-items: center; gap: 4px; margin-bottom: 3px;
+}
+.cond-field-select {
+  background: var(--panel); color: var(--text);
+  border: 1px solid var(--border); border-radius: 3px;
+  font-size: 11px; padding: 2px 4px; cursor: pointer; flex: 1; min-width: 0;
+}
+.cond-val-input {
+  width: 52px; background: var(--panel); color: var(--text);
+  border: 1px solid var(--border); border-radius: 3px;
+  font-size: 11px; padding: 2px 4px; font-family: monospace;
+}
+.cond-remove { color: var(--red); cursor: pointer; font-size: 12px; padding: 0 3px; flex-shrink: 0; }
+.cond-remove:hover { color: #fff; }
+.cond-empty { font-size: 11px; color: var(--muted); font-style: italic; padding: 2px 0; }
+.btn-add-cond {
+  font-size: 11px; color: var(--accent); background: transparent;
+  border: 1px dashed #2a2a4e; border-radius: 3px;
+  padding: 2px 10px; cursor: pointer; margin-top: 2px;
+}
+.btn-add-cond:hover { border-color: var(--accent); }
+
+/* ── Animation Builder ── */
+#frame-picker {
+  display: flex; flex-wrap: wrap; gap: 4px; max-height: 200px;
+  overflow-y: auto; padding: 8px; background: var(--bg);
+  border: 1px solid var(--border); border-radius: 4px;
+}
+.frame-thumb {
+  width: 48px; height: 48px; border: 2px solid transparent;
+  border-radius: 4px; cursor: pointer; image-rendering: pixelated;
+  background-size: contain; background-repeat: no-repeat;
+  background-position: center; background-color: var(--panel);
+}
+.frame-thumb:hover { border-color: var(--border); }
+.frame-thumb.selected { border-color: var(--accent); }
+
+/* ── Asset Browser ── */
+#asset-browser {
+  max-height: 200px; overflow-y: auto; background: var(--bg);
+  border: 1px solid var(--border); border-radius: 4px; padding: 4px;
+}
+.asset-folder {
+  padding: 4px 8px; font-size: 12px; color: var(--accent);
+  cursor: pointer; border-radius: 3px;
+}
+.asset-folder:hover { background: var(--panel); }
+.asset-file {
+  padding: 3px 8px 3px 20px; font-size: 11px; color: var(--muted);
+  cursor: pointer; border-radius: 3px;
+}
+.asset-file:hover { background: var(--panel); color: var(--text); }
+
+/* ── Loot Table ── */
+.loot-row {
+  display: flex; gap: 8px; align-items: center; margin-bottom: 6px;
+}
+.loot-row input, .loot-row select { flex: 1; }
+.loot-remove { cursor: pointer; color: var(--red); font-size: 16px; }
+
+/* ── No selection ── */
+#no-selection {
+  display: flex; flex: 1; align-items: center; justify-content: center;
+  color: var(--muted); font-size: 14px; flex-direction: column; gap: 8px;
+}
+
+/* Scrollbar */
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+</style>
+</head>
+<body>
+
+<!-- Sidebar -->
+<div id="sidebar">
+  <div id="sidebar-header">
+    <h2>&#128126; Entity Editor</h2>
+    <div id="filter-row">
+      <select id="filter-cat">
+        <option value="">Toutes</option>
+        <option value="0">Player</option>
+        <option value="1">Enemy</option>
+        <option value="2">NPC</option>
+        <option value="3">Item</option>
+        <option value="4">Trigger</option>
+        <option value="5">Projectile</option>
+      </select>
+      <input type="text" id="filter-search" placeholder="Rechercher...">
+    </div>
+    <div id="btn-row">
+      <button class="btn btn-green" id="btn-new">+ Nouveau</button>
+      <button class="btn" id="btn-duplicate">Dupliquer</button>
+      <button class="btn btn-red" id="btn-delete">Supprimer</button>
+    </div>
+  </div>
+  <div id="entity-list"></div>
+</div>
+
+<!-- Main -->
+<div id="main">
+  <div id="toolbar">
+    <h3 id="editor-title">Aucune entite selectionnee</h3>
+    <div>
+      <span id="save-status"></span>
+      <button class="btn btn-green" id="btn-save" style="margin-left:10px">💾 Sauvegarder</button>
+    </div>
+  </div>
+
+  <div id="no-selection">
+    <div style="font-size:48px">&#128126;</div>
+    <div>Selectionnez ou creez une entite</div>
+  </div>
+
+  <div id="editor-area" style="display:none">
+    <!-- Properties -->
+    <div id="props-panel">
+      <!-- General -->
+      <div class="section">
+        <div class="section-title">General</div>
+        <div class="field">
+          <label>ID (unique)</label>
+          <input type="text" id="bp-id" placeholder="ex: goblin_axe">
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label>Nom</label>
+            <input type="text" id="bp-name" placeholder="ex: Goblin Axe">
+          </div>
+          <div class="field">
+            <label>Categorie</label>
+            <select id="bp-category">
+              <option value="0">Player</option>
+              <option value="1">Enemy</option>
+              <option value="2">NPC</option>
+              <option value="3">Item</option>
+              <option value="4">Trigger</option>
+              <option value="5">Projectile</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label>Description</label>
+          <textarea id="bp-desc" rows="2" placeholder="Description optionnelle..."></textarea>
+        </div>
+      </div>
+
+      <!-- Stats -->
+      <div class="section" id="section-stats">
+        <div class="section-title">Stats</div>
+        <div class="field-row">
+          <div class="field"><label>Health</label><input type="number" id="stat-health" min="0"></div>
+          <div class="field"><label>Max Health</label><input type="number" id="stat-maxHealth" min="0"></div>
+        </div>
+        <div class="field-row">
+          <div class="field"><label>Speed</label><input type="number" id="stat-speed" min="0"></div>
+          <div class="field"><label>Collision Radius</label><input type="number" id="stat-collisionRadius" min="0"></div>
+        </div>
+        <div class="field-row">
+          <div class="field"><label>Damage</label><input type="number" id="stat-damage" min="0"></div>
+          <div class="field"><label>Contact Damage</label><input type="number" id="stat-contactDamage" min="0"></div>
+        </div>
+        <div class="field-row">
+          <div class="field"><label>XP Reward</label><input type="number" id="stat-xpReward" min="0"></div>
+          <div class="field"><label>Pickup Radius</label><input type="number" id="stat-pickupRadius" min="0"></div>
+        </div>
+      </div>
+
+      <!-- Visuel & Animations -->
+      <div class="section" id="section-skin">
+        <div class="section-title">Visuel & Animations</div>
+
+        <!-- Visual properties at entity level -->
+        <div class="visual-sliders">
+          <div class="visual-sliders-title">Proprietes visuelles</div>
+          <div class="skin-slider-row">
+            <label>Scale</label>
+            <input type="range" id="bp-scale" min="0.05" max="3" step="0.05" value="0.5">
+            <span class="sval" id="bp-scale-val">0.50</span>
+          </div>
+          <div class="skin-slider-row">
+            <label>Hitbox Radius (px)</label>
+            <input type="range" id="bp-hitbox-radius" min="1" max="80" step="1" value="12">
+            <span class="sval" id="bp-hitbox-radius-val">12</span>
+          </div>
+          <div class="skin-slider-row" style="align-items:center">
+            <label style="flex:0 0 auto">Si asset manquant</label>
+            <input type="color" id="bp-fallback-color" value="#888888" title="Couleur de remplacement" style="width:36px;height:28px;padding:2px;border:1px solid #444;background:#1a1a2e;cursor:pointer;border-radius:4px;flex:0 0 auto">
+            <select id="bp-fallback-shape" style="flex:1;min-width:0;background:#1a1a2e;color:#ccc;border:1px solid #444;border-radius:4px;padding:4px 6px">
+              <option value="rect">▬ Carré</option>
+              <option value="circle">● Cercle</option>
+              <option value="diamond">◆ Losange</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Animation list -->
+        <div class="field">
+          <label>Animations &mdash; cliquez pour editer les frames</label>
+          <div id="anim-list"></div>
+          <button class="btn btn-green" id="btn-add-anim" style="margin-top:6px;width:100%">+ Ajouter une animation</button>
+        </div>
+
+        <!-- Asset browser (shared, targets active animation) -->
+        <div class="field">
+          <label id="asset-browser-label">Sprites disponibles</label>
+          <div id="asset-browser"></div>
+        </div>
+
+        <!-- Frame picker for active animation -->
+        <div class="field" id="frame-picker-field">
+          <label id="frame-picker-label">Frames de l'animation active</label>
+          <div id="frame-picker"></div>
+        </div>
+      </div>
+
+      <!-- AI Behavior -->
+      <div class="section" id="section-ai">
+        <div class="section-title">Comportement IA</div>
+        <div class="field">
+          <label>Type de comportement</label>
+          <select id="ai-type">
+            <option value="0">Aucun</option>
+            <option value="1">Idle (immobile)</option>
+            <option value="2">Wander (errance)</option>
+            <option value="3">Chase (poursuite)</option>
+            <option value="4">Patrol (patrouille)</option>
+            <option value="5">Flee (fuite)</option>
+            <option value="6">Aggro (aggro puis poursuite)</option>
+          </select>
+        </div>
+        <div class="field-row" id="ai-params">
+          <div class="field"><label>Aggro Range</label><input type="number" id="ai-aggroRange" min="0" value="0"></div>
+          <div class="field"><label>Wander Radius</label><input type="number" id="ai-wanderRadius" min="0" value="0"></div>
+          <div class="field"><label>Flee Threshold (HP%)</label><input type="number" id="ai-fleeThreshold" min="0" max="1" step="0.1" value="0"></div>
+        </div>
+      </div>
+
+      <!-- Weapon -->
+      <div class="section" id="section-weapon">
+        <div class="section-title">Arme</div>
+        <div class="field-row">
+          <div class="field"><label>Weapon Index</label><input type="number" id="weapon-idx" min="0" value="0"></div>
+          <div class="field">
+            <label>Auto Attack</label>
+            <select id="weapon-auto"><option value="1">Oui</option><option value="0">Non</option></select>
+          </div>
+          <div class="field">
+            <label>Manual Attack</label>
+            <select id="weapon-manual"><option value="0">Non</option><option value="1">Oui</option></select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Loot -->
+      <div class="section" id="section-loot">
+        <div class="section-title">Loot Table</div>
+        <div id="loot-list"></div>
+        <button class="btn" id="btn-add-loot">+ Ajouter un drop</button>
+      </div>
+
+      <!-- Interaction -->
+      <div class="section" id="section-interaction">
+        <div class="section-title">Interaction</div>
+        <div class="field">
+          <label>Type</label>
+          <select id="interact-type">
+            <option value="">Aucune</option>
+            <option value="dialogue">Dialogue</option>
+            <option value="pickup">Ramassable</option>
+            <option value="trigger">Trigger</option>
+          </select>
+        </div>
+        <div class="field"><label>Dialogue ID</label><input type="text" id="interact-dialogueId" placeholder="ex: npc_merchant_intro"></div>
+        <div class="field"><label>Event Name</label><input type="text" id="interact-eventName" placeholder="ex: open_door"></div>
+      </div>
+    </div>
+
+    <!-- Preview -->
+    <div id="preview-panel">
+      <h4 style="color:var(--accent);margin-bottom:8px;font-size:13px">Apercu</h4>
+      <div style="width:100%;margin-bottom:8px">
+        <label style="display:block;font-size:12px;color:var(--muted);margin-bottom:4px">Animation a previsualiser</label>
+        <select id="preview-anim-select" style="width:100%;background:var(--bg);color:var(--text);border:1px solid var(--border);padding:5px 8px;border-radius:4px;font-size:12px">
+          <option value="">— aucune —</option>
+        </select>
+      </div>
+      <canvas id="preview-canvas-el" width="280" height="280"></canvas>
+      <div id="preview-info-grid">
+        <span class="lbl">Taille native :</span><span class="val" id="pv-native">—</span>
+        <span class="lbl">Taille affichee :</span><span class="val" id="pv-display">—</span>
+        <span class="lbl">Hitbox rayon :</span><span class="val" id="pv-hitbox">—</span>
+        <span class="lbl">Collision rayon :</span><span class="val" id="pv-collision">—</span>
+        <span class="lbl">Frame :</span><span class="val" id="pv-frame">—</span>
+      </div>
+      <div style="font-size:11px;color:var(--muted);text-align:center;line-height:1.8;margin-top:4px">
+        <span style="color:#00ff66;">&#9679;</span> Hitbox entite &nbsp;
+        <span style="color:#4499ff;">&#9675;</span> Collision physique
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── State ──
+let blueprints = [];
+let selectedIdx = -1;
+let assetFiles = [];
+let activeAnimIdx = -1; // which animation is being edited in the asset browser
+
+// ── Canvas Preview State ──
+let previewFrames = [];
+let previewFrameIdx = 0;
+let previewLastFrameTime = 0;
+
+const CATEGORY_NAMES = ['Player', 'Enemy', 'NPC', 'Item', 'Trigger', 'Projectile'];
+const CATEGORY_CLASSES = ['cat-player', 'cat-enemy', 'cat-npc', 'cat-item', 'cat-trigger', 'cat-projectile'];
+
+// ── Auto-save (sliders visuels) ──
+let autoSaveTimer = null;
+function scheduleAutoSave() {
+  const status = document.getElementById('save-status');
+  if (status) { status.textContent = '⏳ Sauvegarde...'; status.style.color = 'var(--muted)'; }
+  clearTimeout(autoSaveTimer);
+  autoSaveTimer = setTimeout(() => {
+    readForm();
+    save();
+  }, 1500);
+}
+
+// ── Load ──
+async function loadBlueprints() {
+  try {
+    const res = await fetch('/api/entities');
+    if (res.ok) blueprints = await res.json();
+  } catch { /* use empty */ }
+  if (!Array.isArray(blueprints) || blueprints.length === 0) {
+    blueprints = [];
+  }
+  renderList();
+}
+
+async function loadAssets() {
+  try {
+    const res = await fetch('/api/asset-list');
+    if (res.ok) assetFiles = await res.json();
+  } catch { assetFiles = []; }
+  renderAssetBrowser();
+}
+
+// ── Save ──
+async function save() {
+  const status = document.getElementById('save-status');
+  try {
+    const res = await fetch('/api/entities', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(blueprints, null, 2),
+    });
+    if (res.ok) {
+      status.textContent = '✅ Sauvegarde OK';
+      status.style.color = '#22cc66';
+    } else {
+      status.textContent = '❌ Erreur de sauvegarde';
+      status.style.color = '#ff4466';
+    }
+  } catch {
+    status.textContent = '❌ Erreur reseau';
+    status.style.color = '#ff4466';
+  }
+  setTimeout(() => { status.textContent = ''; }, 3000);
+}
+
+// ── Entity List ──
+function renderList() {
+  const container = document.getElementById('entity-list');
+  const filterCat = document.getElementById('filter-cat').value;
+  const filterSearch = document.getElementById('filter-search').value.toLowerCase();
+
+  container.innerHTML = '';
+  blueprints.forEach((bp, i) => {
+    if (filterCat && String(bp.category) !== filterCat) return;
+    if (filterSearch && !bp.name.toLowerCase().includes(filterSearch) && !bp.id.toLowerCase().includes(filterSearch)) return;
+
+    const div = document.createElement('div');
+    div.className = 'entity-item' + (i === selectedIdx ? ' active' : '');
+    div.innerHTML = `
+      <span class="entity-name">${bp.name || bp.id}</span>
+      <span class="entity-cat ${CATEGORY_CLASSES[bp.category] || ''}">${CATEGORY_NAMES[bp.category] || '?'}</span>
+    `;
+    div.onclick = () => selectEntity(i);
+    container.appendChild(div);
+  });
+}
+
+// ── Select Entity ──
+function selectEntity(idx) {
+  selectedIdx = idx;
+  renderList();
+
+  const bp = blueprints[idx];
+  if (!bp) return;
+
+  document.getElementById('no-selection').style.display = 'none';
+  document.getElementById('editor-area').style.display = 'flex';
+  document.getElementById('editor-title').textContent = `${bp.name || bp.id}`;
+
+  // General
+  document.getElementById('bp-id').value = bp.id || '';
+  document.getElementById('bp-name').value = bp.name || '';
+  document.getElementById('bp-category').value = String(bp.category ?? 1);
+  document.getElementById('bp-desc').value = bp.description || '';
+
+  // Stats
+  const s = bp.stats || {};
+  document.getElementById('stat-health').value = s.health ?? '';
+  document.getElementById('stat-maxHealth').value = s.maxHealth ?? '';
+  document.getElementById('stat-speed').value = s.speed ?? '';
+  document.getElementById('stat-collisionRadius').value = s.collisionRadius ?? '';
+  document.getElementById('stat-damage').value = s.damage ?? '';
+  document.getElementById('stat-contactDamage').value = s.contactDamage ?? '';
+  document.getElementById('stat-xpReward').value = s.xpReward ?? '';
+  document.getElementById('stat-pickupRadius').value = s.pickupRadius ?? '';
+
+  // Visuals
+  const bpScale = bp.scale ?? 0.5;
+  const bpHitbox = bp.hitboxRadius ?? 12;
+  const scaleEl = document.getElementById('bp-scale');
+  const hitboxEl = document.getElementById('bp-hitbox-radius');
+  if (scaleEl) { scaleEl.value = String(bpScale); document.getElementById('bp-scale-val').textContent = Number(bpScale).toFixed(2); }
+  if (hitboxEl) { hitboxEl.value = String(bpHitbox); document.getElementById('bp-hitbox-radius-val').textContent = String(bpHitbox); }
+
+  // Fallback appearance
+  document.getElementById('bp-fallback-color').value = bp.fallbackColor ?? '#888888';
+  document.getElementById('bp-fallback-shape').value = bp.fallbackShape ?? 'rect';
+
+  // Animations
+  activeAnimIdx = (bp.animations && bp.animations.length > 0) ? 0 : -1;
+  renderAnimList();
+  renderAssetBrowser();
+  renderFramePicker();
+  renderPreviewAnimSelect();
+
+  // AI
+  const ai = bp.ai || {};
+  document.getElementById('ai-type').value = String(ai.type ?? 0);
+  document.getElementById('ai-aggroRange').value = ai.aggroRange ?? 0;
+  document.getElementById('ai-wanderRadius').value = ai.wanderRadius ?? 0;
+  document.getElementById('ai-fleeThreshold').value = ai.fleeThreshold ?? 0;
+
+  // Weapon
+  const w = bp.weapon;
+  document.getElementById('weapon-idx').value = w?.weaponIdx ?? 0;
+  document.getElementById('weapon-auto').value = w?.autoAttack ? '1' : '0';
+  document.getElementById('weapon-manual').value = w?.manualAttack ? '1' : '0';
+
+  // Show/hide sections based on category
+  const cat = Number(bp.category);
+  document.getElementById('section-weapon').style.display = (cat === 0 || cat === 1) ? '' : 'none';
+  document.getElementById('section-ai').style.display = (cat === 1 || cat === 2) ? '' : 'none';
+  document.getElementById('section-loot').style.display = (cat === 1) ? '' : 'none';
+  document.getElementById('section-interaction').style.display = (cat === 2 || cat === 3 || cat === 4) ? '' : 'none';
+
+  // Loot
+  renderLootTable(bp.loot || []);
+
+  // Interaction
+  const inter = bp.interaction || {};
+  document.getElementById('interact-type').value = inter.type || '';
+  document.getElementById('interact-dialogueId').value = inter.dialogueId || '';
+  document.getElementById('interact-eventName').value = inter.eventName || '';
+
+  // Preview
+  updatePreview();
+}
+
+// ── Read form back into blueprint ──
+function readForm() {
+  if (selectedIdx < 0) return;
+  const bp = blueprints[selectedIdx];
+
+  bp.id = document.getElementById('bp-id').value.trim();
+  bp.name = document.getElementById('bp-name').value.trim();
+  bp.category = Number(document.getElementById('bp-category').value);
+  bp.description = document.getElementById('bp-desc').value.trim() || undefined;
+
+  // Stats
+  const stats = {};
+  ['health', 'maxHealth', 'speed', 'collisionRadius', 'damage', 'contactDamage', 'xpReward', 'pickupRadius'].forEach(k => {
+    const v = document.getElementById('stat-' + k).value;
+    if (v !== '' && v !== undefined) stats[k] = Number(v);
+  });
+  bp.stats = stats;
+
+  // Visuals
+  bp.scale = parseFloat(document.getElementById('bp-scale').value) || 0.5;
+  bp.hitboxRadius = parseInt(document.getElementById('bp-hitbox-radius').value) || 12;
+  bp.fallbackColor = document.getElementById('bp-fallback-color').value || '#888888';
+  bp.fallbackShape = document.getElementById('bp-fallback-shape').value || 'rect';
+  // Animations are live-synced via onAnimKeyChange / onAnimFpsChange / toggleFrame
+  // bp.skin field removed — animations now embedded directly in blueprint
+
+  // AI
+  const aiType = Number(document.getElementById('ai-type').value);
+  if (aiType > 0) {
+    bp.ai = {
+      type: aiType,
+      aggroRange: Number(document.getElementById('ai-aggroRange').value) || undefined,
+      wanderRadius: Number(document.getElementById('ai-wanderRadius').value) || undefined,
+      fleeThreshold: Number(document.getElementById('ai-fleeThreshold').value) || undefined,
+    };
+  } else {
+    bp.ai = undefined;
+  }
+
+  // Weapon
+  const cat = bp.category;
+  if (cat === 0 || cat === 1) {
+    const wIdx = Number(document.getElementById('weapon-idx').value);
+    const auto = document.getElementById('weapon-auto').value === '1';
+    const manual = document.getElementById('weapon-manual').value === '1';
+    if (auto || manual) {
+      bp.weapon = { weaponIdx: wIdx, autoAttack: auto || undefined, manualAttack: manual || undefined };
+    } else {
+      bp.weapon = undefined;
+    }
+  } else {
+    bp.weapon = undefined;
+  }
+
+  // Loot
+  if (cat === 1) {
+    bp.loot = readLootTable();
+    if (bp.loot.length === 0) bp.loot = undefined;
+  } else {
+    bp.loot = undefined;
+  }
+
+  // Interaction
+  const interType = document.getElementById('interact-type').value;
+  if (interType) {
+    bp.interaction = {
+      type: interType,
+      dialogueId: document.getElementById('interact-dialogueId').value.trim() || undefined,
+      eventName: document.getElementById('interact-eventName').value.trim() || undefined,
+    };
+  } else {
+    bp.interaction = undefined;
+  }
+}
+
+// ── Asset Browser ──
+function getActiveAnimFrames() {
+  if (selectedIdx < 0 || activeAnimIdx < 0) return [];
+  const bp = blueprints[selectedIdx];
+  return bp.animations?.[activeAnimIdx]?.frames || [];
+}
+
+function renderAssetBrowser() {
+  const container = document.getElementById('asset-browser');
+  const label = document.getElementById('asset-browser-label');
+  if (!container) return;
+
+  if (selectedIdx >= 0 && activeAnimIdx >= 0) {
+    const anim = blueprints[selectedIdx].animations?.[activeAnimIdx];
+    if (label) label.textContent = `Sprites — s'ajoute dans "${anim?.key || 'animation'}"  (cliquez pour selectionner)`;
+  } else {
+    if (label) label.textContent = 'Sprites disponibles (selectionnez une animation d\'abord)';
+  }
+
+  const activeFrames = getActiveAnimFrames();
+  const folders = {};
+  for (const f of assetFiles) {
+    const folder = f.split('/').slice(0, -1).join('/');
+    if (!folders[folder]) folders[folder] = [];
+    folders[folder].push(f);
+  }
+
+  let html = '';
+  for (const [folder, files] of Object.entries(folders)) {
+    html += `<div class="asset-folder" onclick="toggleFolder(this)">${folder} (${files.length})</div>`;
+    html += `<div class="folder-contents" style="display:none">`;
+    for (const f of files) {
+      const name = f.split('/').pop();
+      const sel = activeFrames.includes(f) ? ' selected' : '';
+      html += `<div class="asset-file${sel}" onclick="toggleFrame('${f}', this)">${name}</div>`;
+    }
+    html += '</div>';
+  }
+  container.innerHTML = html;
+}
+
+function toggleFolder(el) {
+  const contents = el.nextElementSibling;
+  contents.style.display = contents.style.display === 'none' ? '' : 'none';
+}
+
+function toggleFrame(path, el) {
+  if (selectedIdx < 0 || activeAnimIdx < 0) return;
+  const bp = blueprints[selectedIdx];
+  const anim = bp.animations?.[activeAnimIdx];
+  if (!anim) return;
+  if (!anim.frames) anim.frames = [];
+  const idx = anim.frames.indexOf(path);
+  if (idx >= 0) {
+    anim.frames.splice(idx, 1);
+    el.classList.remove('selected');
+  } else {
+    anim.frames.push(path);
+    el.classList.add('selected');
+  }
+  renderFramePicker();
+  renderAnimList(); // update frame count badge
+  reloadPreviewFrames();
+}
+
+function renderFramePicker() {
+  const container = document.getElementById('frame-picker');
+  const label = document.getElementById('frame-picker-label');
+  if (!container) return;
+
+  if (selectedIdx < 0 || activeAnimIdx < 0) {
+    container.innerHTML = '<span style="color:var(--muted);font-size:11px;padding:8px">Selectionnez une animation pour voir ses frames</span>';
+    return;
+  }
+  const bp = blueprints[selectedIdx];
+  const anim = bp.animations?.[activeAnimIdx];
+  if (label) label.textContent = `Frames de "${anim?.key || 'animation'}" — cliquez pour retirer`;
+
+  const frames = anim?.frames || [];
+  container.innerHTML = '';
+  for (const f of frames) {
+    const div = document.createElement('div');
+    div.className = 'frame-thumb selected';
+    div.style.backgroundImage = `url('/${f}')`;
+    div.title = f.split('/').pop();
+    div.onclick = () => {
+      const bp2 = blueprints[selectedIdx];
+      const anim2 = bp2.animations?.[activeAnimIdx];
+      if (anim2) {
+        anim2.frames = anim2.frames.filter(x => x !== f);
+        renderAssetBrowser();
+        renderFramePicker();
+        renderAnimList();
+        reloadPreviewFrames();
+      }
+    };
+    container.appendChild(div);
+  }
+  if (frames.length === 0) {
+    container.innerHTML = '<span style="color:var(--muted);font-size:11px;padding:8px">Aucune frame — cliquez dans les sprites ci-dessus</span>';
+  }
+}
+
+// ── Preview ──
+function updatePreview() {
+  reloadPreviewFrames();
+}
+
+function reloadPreviewFrames() {
+  previewFrames = [];
+  previewFrameIdx = 0;
+  previewLastFrameTime = performance.now(); // fix: use now() so frame 0 is not immediately skipped
+  if (selectedIdx < 0) return;
+  const bp = blueprints[selectedIdx];
+  const sel = document.getElementById('preview-anim-select');
+  const selKey = sel?.value || '';
+  const anim = selKey
+    ? bp.animations?.find(a => a.key === selKey)
+    : bp.animations?.[0];
+  if (!anim) return;
+
+  if (anim.frames && anim.frames.length > 0) {
+    // new format — use stored frames
+    for (const p of anim.frames) {
+      const img = new Image();
+      img.src = '/' + p;
+      previewFrames.push(img);
+    }
+  } else {
+    // old format fallback: detect frames from assetFiles using animation key or skinKey
+    const prefix = (anim.skinKey || anim.key || '').toLowerCase();
+    if (prefix && assetFiles.length > 0) {
+      const matches = assetFiles
+        .filter(f => {
+          const base = f.split('/').pop().replace(/\.(png|jpg|gif|webp)$/i, '').toLowerCase();
+          return base.startsWith(prefix);
+        })
+        .sort();
+      for (const p of matches) {
+        const img = new Image();
+        img.src = '/' + p;
+        previewFrames.push(img);
+      }
+    }
+  }
+}
+
+function drawPreviewCanvas(time) {
+  const canvas = document.getElementById('preview-canvas-el');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height, cx = W / 2, cy = H / 2;
+
+  const bp = selectedIdx >= 0 ? blueprints[selectedIdx] : null;
+  const bpScale = bp?.scale ?? 0.5;
+  const bpHitboxR = bp?.hitboxRadius ?? 12;
+
+  const sel = document.getElementById('preview-anim-select');
+  const selKey = sel?.value || '';
+  const previewAnim = selKey
+    ? bp?.animations?.find(a => a.key === selKey)
+    : bp?.animations?.[0];
+  const frameMs = 1000 / (previewAnim?.frameRate || 8);
+
+  if (previewFrames.length > 0 && time - previewLastFrameTime >= frameMs) {
+    previewFrameIdx = (previewFrameIdx + 1) % previewFrames.length;
+    previewLastFrameTime = time;
+  }
+
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = '#0d0d1a'; ctx.fillRect(0, 0, W, H);
+
+  ctx.strokeStyle = '#1a1a2e'; ctx.lineWidth = 0.5;
+  for (let x = cx % 10; x < W; x += 10) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+  for (let y = cy % 10; y < H; y += 10) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+  ctx.strokeStyle = '#2a2a4e';
+  for (let x = cx % 50; x < W; x += 50) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+  for (let y = cy % 50; y < H; y += 50) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+
+  ctx.strokeStyle = '#ff444466'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(cx - 20, cy); ctx.lineTo(cx + 20, cy); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(cx, cy - 20); ctx.lineTo(cx, cy + 20); ctx.stroke();
+
+  const frame = previewFrames[previewFrameIdx];
+  if (frame && frame.complete && frame.naturalWidth > 0) {
+    const dw = frame.naturalWidth * bpScale, dh = frame.naturalHeight * bpScale;
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(frame, cx - dw / 2, cy - dh / 2, dw, dh);
+    ctx.strokeStyle = '#ffffff44'; ctx.lineWidth = 1;
+    ctx.setLineDash([4, 4]); ctx.strokeRect(cx - dw / 2, cy - dh / 2, dw, dh); ctx.setLineDash([]);
+    const pvN = document.getElementById('pv-native');
+    const pvD = document.getElementById('pv-display');
+    if (pvN) pvN.textContent = frame.naturalWidth + ' x ' + frame.naturalHeight;
+    if (pvD) pvD.textContent = Math.round(dw) + ' x ' + Math.round(dh);
+  } else {
+    ctx.textAlign = 'center';
+    if (previewFrames.length === 0) {
+      ctx.fillStyle = '#2a2a4e66'; ctx.fillRect(cx - 48, cy - 20, 96, 40);
+      ctx.fillStyle = '#666'; ctx.font = '11px monospace';
+      ctx.fillText('Pas de frames', cx, cy + 4);
+    } else {
+      // frames exist but still loading
+      ctx.fillStyle = '#44ccff22'; ctx.fillRect(cx - 48, cy - 20, 96, 40);
+      ctx.fillStyle = '#44ccff88'; ctx.font = '11px monospace';
+      ctx.fillText('Chargement...', cx, cy + 4);
+    }
+    ctx.textAlign = 'left';
+    const pvN = document.getElementById('pv-native');
+    const pvD = document.getElementById('pv-display');
+    if (pvN) pvN.textContent = previewFrames.length === 0 ? '—' : 'chargement...';
+    if (pvD) pvD.textContent = '—';
+  }
+
+  // Hitbox circle — green (entity hitboxRadius)
+  const r = bpHitboxR;
+  ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.fillStyle = '#00ff6618'; ctx.fill();
+  ctx.strokeStyle = '#00ff66'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.fillStyle = '#00ff66'; ctx.font = '10px monospace';
+  ctx.fillText('r=' + r, cx + r + 4, cy - 3);
+  const pvH = document.getElementById('pv-hitbox');
+  if (pvH) pvH.textContent = (r * 2) + 'px (r=' + r + ')';
+
+  // Collision circle — blue dashed (entity stats collisionRadius)
+  const cr = Number(document.getElementById('stat-collisionRadius')?.value) || 0;
+  const pvC = document.getElementById('pv-collision');
+  if (cr > 0) {
+    ctx.beginPath(); ctx.arc(cx, cy, cr, 0, Math.PI * 2);
+    ctx.setLineDash([4, 4]); ctx.strokeStyle = '#4499ff'; ctx.lineWidth = 1.5; ctx.stroke(); ctx.setLineDash([]);
+    if (pvC) pvC.textContent = (cr * 2) + 'px (r=' + cr + ')';
+  } else {
+    if (pvC) pvC.textContent = '—';
+  }
+
+  const pvF = document.getElementById('pv-frame');
+  if (pvF) pvF.textContent = previewFrames.length > 0 ? (previewFrameIdx + 1) + '/' + previewFrames.length : '—';
+}
+
+// ── Animation List ──
+function renderAnimList() {
+  if (selectedIdx < 0) return;
+  const bp = blueprints[selectedIdx];
+  const container = document.getElementById('anim-list');
+  if (!container) return;
+  if (!bp.animations || bp.animations.length === 0) {
+    container.innerHTML = '<div style="color:var(--muted);font-size:12px;padding:6px 0">Aucune animation — cliquez sur + pour en ajouter</div>';
+    return;
+  }
+  container.innerHTML = '';
+  bp.animations.forEach((anim, i) => {
+    const isActive = i === activeAnimIdx;
+    const div = document.createElement('div');
+    div.className = 'anim-item' + (isActive ? ' active' : '');
+    div.innerHTML = `
+      <div class="anim-header" onclick="selectAnim(${i})">
+        <input type="text" class="anim-key-input" value="${anim.key || ''}" placeholder="idle / run / die..."
+          onclick="event.stopPropagation()" oninput="event.stopPropagation(); onAnimKeyChange(${i}, this.value)">
+        <div class="anim-fps-row">
+          <span class="lbl">FPS</span>
+          <input type="range" min="1" max="30" value="${anim.frameRate || 8}"
+            onclick="event.stopPropagation()" oninput="event.stopPropagation(); onAnimFpsChange(${i}, this)">
+          <span class="anim-fps-val" id="anim-fps-val-${i}">${anim.frameRate || 8}</span>
+        </div>
+        <span class="anim-frame-badge">${(anim.frames || []).length}\u00a0fr</span>
+        <span class="anim-remove" onclick="removeAnim(${i}, event)">&#x2715;</span>
+      </div>
+      <div class="anim-cond-body">
+        <div class="anim-cond-options">
+          <span class="lbl">Priorité</span>
+          <input type="number" class="anim-priority-input" min="0" max="99" value="${anim.priority ?? 0}"
+            onclick="event.stopPropagation()" oninput="event.stopPropagation(); onAnimPriorityChange(${i}, this.value)">
+          <span class="lbl" style="margin-left:8px">Mode</span>
+          <select class="cond-select" onclick="event.stopPropagation()" onchange="event.stopPropagation(); onAnimModeChange(${i}, this.value)">
+            <option value="all"${(anim.conditionsMode||'all')==='all'?' selected':''}>Toutes (ET)</option>
+            <option value="any"${anim.conditionsMode==='any'?' selected':''}>Au moins une (OU)</option>
+          </select>
+        </div>
+        <div class="anim-cond-list">${renderConditionRowsHTML(anim, i)}</div>
+        <button class="btn-add-cond" onclick="event.stopPropagation(); addCondition(${i})">+ Condition</button>
+      </div>
+    `;
+    container.appendChild(div);
+  });
+}
+
+function selectAnim(idx) {
+  if (selectedIdx < 0) return;
+  activeAnimIdx = idx;
+  renderAnimList();
+  renderAssetBrowser();
+  renderFramePicker();
+  // Auto-preview the selected animation
+  const bp = blueprints[selectedIdx];
+  const anim = bp.animations?.[idx];
+  if (anim) {
+    const sel = document.getElementById('preview-anim-select');
+    if (sel) sel.value = anim.key || '';
+    reloadPreviewFrames();
+  }
+}
+
+function onAnimKeyChange(idx, value) {
+  if (selectedIdx < 0) return;
+  const bp = blueprints[selectedIdx];
+  if (bp.animations?.[idx]) bp.animations[idx].key = value.trim();
+  renderPreviewAnimSelect();
+}
+
+function onAnimFpsChange(idx, inputEl) {
+  if (selectedIdx < 0) return;
+  const val = parseInt(inputEl.value);
+  const valEl = document.getElementById('anim-fps-val-' + idx);
+  if (valEl) valEl.textContent = String(val);
+  const bp = blueprints[selectedIdx];
+  if (bp.animations?.[idx]) bp.animations[idx].frameRate = val;
+}
+
+// ── Animation Conditions ──
+const COND_FIELD_LABELS = {
+  speed: 'Vitesse', health: 'Vie (HP)', healthPct: 'Vie (%)',
+  vx: 'Vélocité X', vy: 'Vélocité Y', isDead: 'Est mort',
+};
+const COND_FIELDS = ['speed', 'health', 'healthPct', 'vx', 'vy', 'isDead'];
+const COND_OPS = ['>', '<', '>=', '<=', '==', '!='];
+
+function renderConditionRowsHTML(anim, animIdx) {
+  const conds = anim.conditions || [];
+  if (conds.length === 0) {
+    return '<div class="cond-empty">Aucune condition — joue en priorité 0 (défaut)</div>';
+  }
+  return conds.map((c, j) => `
+    <div class="cond-row">
+      <select class="cond-field-select" onclick="event.stopPropagation()" onchange="event.stopPropagation(); onCondChange(${animIdx}, ${j}, 'field', this.value)">
+        ${COND_FIELDS.map(f => `<option value="${f}"${c.field === f ? ' selected' : ''}>${COND_FIELD_LABELS[f] || f}</option>`).join('')}
+      </select>
+      <select class="cond-select" onclick="event.stopPropagation()" onchange="event.stopPropagation(); onCondChange(${animIdx}, ${j}, 'op', this.value)">
+        ${COND_OPS.map(op => `<option${c.op === op ? ' selected' : ''}>${op}</option>`).join('')}
+      </select>
+      <input type="number" class="cond-val-input" value="${c.value ?? 0}" step="0.1"
+        onclick="event.stopPropagation()" oninput="event.stopPropagation(); onCondChange(${animIdx}, ${j}, 'value', this.value)">
+      <span class="cond-remove" onclick="event.stopPropagation(); removeCondition(${animIdx}, ${j})">✕</span>
+    </div>
+  `).join('');
+}
+
+function addCondition(animIdx) {
+  if (selectedIdx < 0) return;
+  const bp = blueprints[selectedIdx];
+  const anim = bp.animations?.[animIdx];
+  if (!anim) return;
+  if (!anim.conditions) anim.conditions = [];
+  anim.conditions.push({ field: 'speed', op: '>', value: 0 });
+  renderAnimList();
+  scheduleAutoSave();
+}
+
+function removeCondition(animIdx, condIdx) {
+  if (selectedIdx < 0) return;
+  const bp = blueprints[selectedIdx];
+  const anim = bp.animations?.[animIdx];
+  if (!anim?.conditions) return;
+  anim.conditions.splice(condIdx, 1);
+  renderAnimList();
+  scheduleAutoSave();
+}
+
+function onCondChange(animIdx, condIdx, field, value) {
+  if (selectedIdx < 0) return;
+  const bp = blueprints[selectedIdx];
+  const cond = bp.animations?.[animIdx]?.conditions?.[condIdx];
+  if (!cond) return;
+  if (field === 'value') cond.value = Number(value);
+  else cond[field] = value;
+  scheduleAutoSave();
+}
+
+function onAnimPriorityChange(animIdx, val) {
+  if (selectedIdx < 0) return;
+  const bp = blueprints[selectedIdx];
+  if (bp.animations?.[animIdx]) bp.animations[animIdx].priority = Number(val);
+  scheduleAutoSave();
+}
+
+function onAnimModeChange(animIdx, val) {
+  if (selectedIdx < 0) return;
+  const bp = blueprints[selectedIdx];
+  if (bp.animations?.[animIdx]) bp.animations[animIdx].conditionsMode = val;
+  scheduleAutoSave();
+}
+
+function removeAnim(idx, e) {
+  e.stopPropagation();
+  if (selectedIdx < 0) return;
+  const bp = blueprints[selectedIdx];
+  if (!bp.animations) return;
+  bp.animations.splice(idx, 1);
+  if (activeAnimIdx >= bp.animations.length) activeAnimIdx = bp.animations.length - 1;
+  renderAnimList();
+  renderAssetBrowser();
+  renderFramePicker();
+  renderPreviewAnimSelect();
+}
+
+function renderPreviewAnimSelect() {
+  const sel = document.getElementById('preview-anim-select');
+  if (!sel) return;
+  const bp = selectedIdx >= 0 ? blueprints[selectedIdx] : null;
+  const anims = bp?.animations || [];
+  const current = sel.value;
+  sel.innerHTML = '<option value="">— aucune —</option>';
+  anims.forEach(a => {
+    const opt = document.createElement('option');
+    opt.value = a.key || '';
+    opt.textContent = a.key || '(sans nom)';
+    sel.appendChild(opt);
+  });
+  // Restore previous selection, or auto-select first animation
+  if (anims.some(a => a.key === current)) {
+    sel.value = current;
+  } else if (anims.length > 0) {
+    sel.value = anims[0].key || '';
+  }
+  reloadPreviewFrames();
+}
+
+// ── Loot Table ──
+function renderLootTable(loot) {
+  const container = document.getElementById('loot-list');
+  container.innerHTML = '';
+  (loot || []).forEach((entry, i) => {
+    const row = document.createElement('div');
+    row.className = 'loot-row';
+    row.innerHTML = `
+      <input type="text" value="${entry.blueprintId || ''}" placeholder="Blueprint ID" data-loot-id="${i}">
+      <input type="number" value="${entry.chance ?? 1}" min="0" max="1" step="0.05" data-loot-chance="${i}" style="width:80px">
+      <span class="loot-remove" onclick="removeLoot(${i})">✕</span>
+    `;
+    container.appendChild(row);
+  });
+}
+
+document.getElementById('btn-add-loot').onclick = () => {
+  if (selectedIdx < 0) return;
+  const bp = blueprints[selectedIdx];
+  if (!bp.loot) bp.loot = [];
+  bp.loot.push({ blueprintId: 'xp_gem', chance: 1.0 });
+  renderLootTable(bp.loot);
+};
+
+function removeLoot(idx) {
+  if (selectedIdx < 0) return;
+  const bp = blueprints[selectedIdx];
+  if (bp.loot) bp.loot.splice(idx, 1);
+  renderLootTable(bp.loot || []);
+}
+
+function readLootTable() {
+  const rows = document.querySelectorAll('.loot-row');
+  const loot = [];
+  rows.forEach(row => {
+    const id = row.querySelector('[data-loot-id]')?.value;
+    const chance = Number(row.querySelector('[data-loot-chance]')?.value ?? 1);
+    if (id) loot.push({ blueprintId: id, chance });
+  });
+  return loot;
+}
+
+// ── Buttons ──
+document.getElementById('btn-new').onclick = () => {
+  const id = 'entity_' + Date.now().toString(36);
+  blueprints.push({
+    id,
+    name: 'Nouvelle entite',
+    category: 1,
+    scale: 0.5,
+    hitboxRadius: 12,
+    stats: { health: 10, speed: 50, contactDamage: 5, collisionRadius: 10 },
+    animations: [],
+    ai: { type: 3 },
+  });
+  renderList();
+  selectEntity(blueprints.length - 1);
+};
+
+document.getElementById('btn-duplicate').onclick = () => {
+  if (selectedIdx < 0) return;
+  const copy = JSON.parse(JSON.stringify(blueprints[selectedIdx]));
+  copy.id = copy.id + '_copy';
+  copy.name = copy.name + ' (copie)';
+  blueprints.push(copy);
+  renderList();
+  selectEntity(blueprints.length - 1);
+};
+
+document.getElementById('btn-delete').onclick = () => {
+  if (selectedIdx < 0) return;
+  if (!confirm(`Supprimer "${blueprints[selectedIdx].name}" ?`)) return;
+  blueprints.splice(selectedIdx, 1);
+  selectedIdx = -1;
+  document.getElementById('no-selection').style.display = 'flex';
+  document.getElementById('editor-area').style.display = 'none';
+  renderList();
+};
+
+document.getElementById('btn-save').onclick = () => {
+  readForm();
+  save();
+};
+
+// Auto-read form on input change
+document.getElementById('props-panel').addEventListener('input', () => {
+  readForm();
+  updatePreview();
+  renderList();
+});
+
+document.getElementById('bp-category').addEventListener('change', () => {
+  readForm();
+  // Re-select to refresh visibility
+  selectEntity(selectedIdx);
+});
+
+// Filters
+document.getElementById('filter-cat').addEventListener('change', renderList);
+document.getElementById('filter-search').addEventListener('input', renderList);
+
+// Scale + hitbox sliders — live update bp directly, stop propagation
+document.getElementById('bp-scale').addEventListener('input', (e) => {
+  e.stopPropagation();
+  const bp = selectedIdx >= 0 ? blueprints[selectedIdx] : null;
+  if (!bp) return;
+  bp.scale = parseFloat(e.target.value);
+  document.getElementById('bp-scale-val').textContent = bp.scale.toFixed(2);
+  scheduleAutoSave();
+});
+document.getElementById('bp-hitbox-radius').addEventListener('input', (e) => {
+  e.stopPropagation();
+  const bp = selectedIdx >= 0 ? blueprints[selectedIdx] : null;
+  if (!bp) return;
+  bp.hitboxRadius = parseInt(e.target.value);
+  document.getElementById('bp-hitbox-radius-val').textContent = String(bp.hitboxRadius);
+  scheduleAutoSave();
+});
+
+// Fallback color + shape — live update + auto-save
+document.getElementById('bp-fallback-color').addEventListener('input', (e) => {
+  e.stopPropagation();
+  const bp = selectedIdx >= 0 ? blueprints[selectedIdx] : null;
+  if (!bp) return;
+  bp.fallbackColor = e.target.value;
+  scheduleAutoSave();
+});
+document.getElementById('bp-fallback-shape').addEventListener('change', (e) => {
+  e.stopPropagation();
+  const bp = selectedIdx >= 0 ? blueprints[selectedIdx] : null;
+  if (!bp) return;
+  bp.fallbackShape = e.target.value;
+  scheduleAutoSave();
+});
+
+// Add animation button
+document.getElementById('btn-add-anim').addEventListener('click', (e) => {
+  e.stopPropagation();
+  if (selectedIdx < 0) return;
+  const bp = blueprints[selectedIdx];
+  if (!bp.animations) bp.animations = [];
+  bp.animations.push({ key: 'nouvelle_anim', frames: [], frameRate: 8 });
+  activeAnimIdx = bp.animations.length - 1;
+  renderAnimList();
+  renderAssetBrowser();
+  renderFramePicker();
+  renderPreviewAnimSelect();
+});
+
+// Preview animation selector
+document.getElementById('preview-anim-select').addEventListener('change', () => {
+  reloadPreviewFrames();
+});
+
+// ── Init ──
+loadAssets();
+loadBlueprints();
+
+// RAF loop
+function rafLoop(time) {
+  drawPreviewCanvas(time);
+  requestAnimationFrame(rafLoop);
+}
+requestAnimationFrame(rafLoop);
+</script>
+</body>
+</html>

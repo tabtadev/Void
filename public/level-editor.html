@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Void — Level Editor</title>
+<style>
+:root{--bg:#0d0d1a;--panel:#1a1a2e;--border:#2a2a4e;--accent:#44ccff;--text:#e0e0e0;--muted:#888;--green:#22cc66;--red:#ff4466;--orange:#ffaa33}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:'Segoe UI',system-ui,sans-serif;padding:24px}
+h1{color:var(--accent);font-size:22px;margin-bottom:4px}
+.sub{color:var(--muted);font-size:12px;margin-bottom:24px}
+.back{color:var(--muted);font-size:12px;text-decoration:none;position:fixed;top:12px;right:16px}
+.back:hover{color:var(--accent)}
+
+.levels{display:flex;flex-direction:column;gap:12px;max-width:800px}
+.level-card{background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:16px 20px;display:grid;grid-template-columns:40px 1fr 1fr 1fr;gap:12px;align-items:center}
+.level-card.locked{opacity:0.6}
+.lvl-id{font-size:24px;font-weight:700;color:var(--accent);text-align:center}
+.field{display:flex;flex-direction:column;gap:2px}
+.field label{font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:0.5px}
+.field input,.field select{padding:5px 8px;background:var(--bg);border:1px solid var(--border);color:var(--text);border-radius:3px;font-size:12px}
+.field input[type=checkbox]{width:16px;height:16px}
+.field-row{display:flex;gap:8px;flex-wrap:wrap}
+
+.actions{margin-top:16px;display:flex;gap:8px}
+.btn{padding:6px 16px;font-size:12px;border-radius:4px;cursor:pointer;border:1px solid var(--border);background:var(--bg);color:var(--text)}
+.btn:hover{border-color:var(--accent)}
+.btn-green{color:var(--green);border-color:var(--green)}
+.btn-red{color:var(--red);border-color:var(--red)}
+.btn-accent{color:var(--accent);border-color:var(--accent)}
+.btn-del{font-size:10px;padding:3px 8px;color:var(--red);border:1px solid var(--border);background:none;cursor:pointer;border-radius:3px;position:absolute;top:8px;right:8px}
+
+#status{margin-top:12px;font-size:11px;color:var(--muted)}
+
+.card-wrap{position:relative}
+.diff-badge{display:inline-block;padding:1px 8px;border-radius:3px;font-size:10px;font-weight:600}
+.diff-1{background:#1a3320;color:var(--green)}
+.diff-2{background:#2a2a10;color:var(--orange)}
+.diff-3{background:#2a1020;color:var(--red)}
+</style>
+</head>
+<body>
+
+<h1>Level Editor</h1>
+<p class="sub">Configurer les niveaux du jeu — chaque niveau a sa map, ses ennemis, sa difficulte. Survivre 5 min pour debloquer le suivant.</p>
+<a class="back" href="/dev.html">← Dev Menu</a>
+
+<div class="levels" id="levels-container"></div>
+
+<div class="actions">
+  <button class="btn btn-accent" onclick="addLevel()">+ Ajouter un niveau</button>
+  <button class="btn btn-green" onclick="saveLevels()">💾 Sauvegarder</button>
+  <button class="btn" onclick="loadLevels()">↻ Recharger</button>
+</div>
+<div id="status"></div>
+
+<script>
+let ENEMY_TYPES = ['grunt', 'runner']; // loaded dynamically from entities
+let levels = [];
+let mapFiles = [];
+
+async function loadEnemyTypes() {
+  try {
+    const res = await fetch('/api/entities');
+    if (res.ok) {
+      const entities = await res.json();
+      const enemies = entities.filter(e => e.category === 1); // EntityCategory.Enemy
+      if (enemies.length > 0) {
+        ENEMY_TYPES = enemies.map(e => e.id);
+      }
+    }
+  } catch {}
+}
+
+async function loadMapFiles() {
+  try {
+    const res = await fetch('/api/map-list');
+    if (res.ok) mapFiles = await res.json();
+  } catch {}
+  if (mapFiles.length === 0) mapFiles = ['map.json'];
+}
+
+async function loadLevels() {
+  await Promise.all([loadMapFiles(), loadEnemyTypes()]);
+  try {
+    const res = await fetch('/levels.json?' + Date.now());
+    if (res.ok) levels = await res.json();
+  } catch {}
+  if (levels.length === 0) levels = [defaultLevel(1)];
+  renderLevels();
+  setStatus('Niveaux charges: ' + levels.length + ' | Ennemis dispo: ' + ENEMY_TYPES.join(', '));
+}
+
+function defaultLevel(id) {
+  return {
+    id, name: 'Niveau ' + id, description: '',
+    mapFile: mapFiles[0] || 'map.json',
+    difficulty: 1, enemyTypes: ['grunt'],
+    surviveTime: 300, worldSize: 2000, unlocked: id === 1
+  };
+}
+
+function renderLevels() {
+  const container = document.getElementById('levels-container');
+  container.innerHTML = '';
+  levels.forEach((lvl, idx) => {
+    const div = document.createElement('div');
+    div.className = 'card-wrap';
+    const diffClass = lvl.difficulty <= 1 ? 'diff-1' : lvl.difficulty === 2 ? 'diff-2' : 'diff-3';
+    const hasCustomWaves = Array.isArray(lvl.waves) && lvl.waves.length > 0;
+    div.innerHTML = `
+      <div class="level-card ${lvl.unlocked ? '' : 'locked'}">
+        <div class="lvl-id">${lvl.id}</div>
+        <div>
+          <div class="field">
+            <label>Nom</label>
+            <input value="${esc(lvl.name)}" onchange="upd(${idx},'name',this.value)">
+          </div>
+          <div class="field" style="margin-top:4px">
+            <label>Description</label>
+            <input value="${esc(lvl.description)}" onchange="upd(${idx},'description',this.value)">
+          </div>
+        </div>
+        <div>
+          <div class="field">
+            <label>Map</label>
+            <select onchange="upd(${idx},'mapFile',this.value)">
+              ${mapFiles.map(f => `<option value="${f}" ${f===lvl.mapFile?'selected':''}>${f}</option>`).join('')}
+            </select>
+          </div>
+          <div class="field" style="margin-top:4px">
+            <label>Difficulte <span class="diff-badge ${diffClass}">${lvl.difficulty}</span></label>
+            <input type="number" min="1" max="10" value="${lvl.difficulty}" onchange="upd(${idx},'difficulty',+this.value)">
+          </div>
+        </div>
+        <div>
+          <div class="field">
+            <label>Ennemis</label>
+            <div class="field-row">
+              ${ENEMY_TYPES.map(et => `<label style="font-size:11px;display:flex;align-items:center;gap:3px"><input type="checkbox" ${lvl.enemyTypes.includes(et)?'checked':''} onchange="toggleEnemy(${idx},'${et}',this.checked)"> ${et}</label>`).join('')}
+            </div>
+          </div>
+          <div class="field" style="margin-top:4px">
+            <label>Survie (sec)</label>
+            <input type="number" min="30" max="600" value="${lvl.surviveTime}" onchange="upd(${idx},'surviveTime',+this.value)">
+          </div>
+          <div class="field" style="margin-top:4px">
+            <label>Taille monde</label>
+            <input type="number" min="500" max="10000" step="500" value="${lvl.worldSize}" onchange="upd(${idx},'worldSize',+this.value)">
+          </div>
+          <div class="field" style="margin-top:4px">
+            <label style="display:flex;align-items:center;gap:4px">
+              <input type="checkbox" ${lvl.unlocked?'checked':''} onchange="upd(${idx},'unlocked',this.checked)"> Debloque
+            </label>
+          </div>
+        </div>
+      </div>
+      <div class="waves-section" style="background:var(--panel);border:1px solid var(--border);border-top:0;border-radius:0 0 8px 8px;padding:12px 20px;margin-top:-4px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+          <label style="font-size:10px;color:var(--accent);text-transform:uppercase;letter-spacing:0.5px">
+            Vagues ${hasCustomWaves ? '(personnalisees)' : '(auto-generees)'}
+          </label>
+          <div style="display:flex;gap:4px">
+            ${!hasCustomWaves ? `<button class="btn" style="font-size:10px;padding:2px 8px" onclick="generateWaves(${idx})">Generer</button>` : ''}
+            <button class="btn" style="font-size:10px;padding:2px 8px" onclick="addWave(${idx})">+ Vague</button>
+            ${hasCustomWaves ? `<button class="btn btn-red" style="font-size:10px;padding:2px 8px" onclick="clearWaves(${idx})">Auto</button>` : ''}
+          </div>
+        </div>
+        ${hasCustomWaves ? lvl.waves.map((w, wi) => `
+          <div class="field-row" style="margin-bottom:4px;align-items:center">
+            <div class="field" style="flex:0.7"><label style="font-size:8px">Debut (s)</label><input type="number" min="0" value="${w.startTime}" onchange="updWave(${idx},${wi},'startTime',+this.value)" style="font-size:11px;padding:3px 5px"></div>
+            <div class="field" style="flex:1"><label style="font-size:8px">Ennemi</label><select onchange="updWave(${idx},${wi},'enemyType',this.value)" style="font-size:11px;padding:3px 5px">${ENEMY_TYPES.map(et => `<option ${et===w.enemyType?'selected':''}>${et}</option>`).join('')}</select></div>
+            <div class="field" style="flex:0.7"><label style="font-size:8px">Taux/s</label><input type="number" min="0.1" step="0.1" value="${w.spawnRate}" onchange="updWave(${idx},${wi},'spawnRate',+this.value)" style="font-size:11px;padding:3px 5px"></div>
+            <div class="field" style="flex:0.7"><label style="font-size:8px">Max</label><input type="number" min="1" value="${w.maxOnScreen}" onchange="updWave(${idx},${wi},'maxOnScreen',+this.value)" style="font-size:11px;padding:3px 5px"></div>
+            <span style="cursor:pointer;color:var(--red);font-size:14px" onclick="removeWave(${idx},${wi})">✕</span>
+          </div>
+        `).join('') : `<div style="font-size:10px;color:var(--muted)">Les vagues seront generees automatiquement a partir des ennemis selectionnes.</div>`}
+      </div>
+      ${levels.length > 1 ? `<button class="btn-del" onclick="removeLevel(${idx})">✕ Supprimer</button>` : ''}
+    `;
+    container.appendChild(div);
+  });
+}
+
+function esc(s) { return String(s).replace(/"/g, '&quot;').replace(/</g, '&lt;'); }
+function upd(idx, key, val) { levels[idx][key] = val; renderLevels(); }
+function toggleEnemy(idx, type, checked) {
+  const et = levels[idx].enemyTypes;
+  if (checked && !et.includes(type)) et.push(type);
+  if (!checked) levels[idx].enemyTypes = et.filter(t => t !== type);
+  // Clear custom waves if enemy types changed
+  if (levels[idx].waves) levels[idx].waves = undefined;
+  renderLevels();
+}
+function addLevel() {
+  const nextId = Math.max(...levels.map(l => l.id)) + 1;
+  levels.push(defaultLevel(nextId));
+  renderLevels();
+}
+function removeLevel(idx) {
+  if (!confirm('Supprimer le niveau ' + levels[idx].id + ' ?')) return;
+  levels.splice(idx, 1);
+  renderLevels();
+}
+
+// ── Wave management ──
+function addWave(idx) {
+  if (!levels[idx].waves) levels[idx].waves = [];
+  const types = levels[idx].enemyTypes;
+  levels[idx].waves.push({
+    startTime: 0,
+    enemyType: types[0] || 'grunt',
+    spawnRate: 0.5,
+    maxOnScreen: 30,
+  });
+  renderLevels();
+}
+function removeWave(idx, wi) {
+  levels[idx].waves.splice(wi, 1);
+  if (levels[idx].waves.length === 0) levels[idx].waves = undefined;
+  renderLevels();
+}
+function updWave(idx, wi, key, val) {
+  levels[idx].waves[wi][key] = val;
+}
+function generateWaves(idx) {
+  const types = levels[idx].enemyTypes;
+  const waves = [];
+  types.forEach((type, ti) => {
+    for (let tier = 0; tier < 4; tier++) {
+      waves.push({
+        startTime: ti * 30 + tier * 30,
+        enemyType: type,
+        spawnRate: 0.5 + tier * 0.5,
+        maxOnScreen: 30 + tier * 30,
+      });
+    }
+  });
+  waves.sort((a, b) => a.startTime - b.startTime);
+  levels[idx].waves = waves;
+  renderLevels();
+}
+function clearWaves(idx) {
+  levels[idx].waves = undefined;
+  renderLevels();
+}
+
+window.upd = upd; window.toggleEnemy = toggleEnemy; window.addLevel = addLevel; window.removeLevel = removeLevel;
+window.addWave = addWave; window.removeWave = removeWave; window.updWave = updWave;
+window.generateWaves = generateWaves; window.clearWaves = clearWaves;
+
+async function saveLevels() {
+  try {
+    const res = await fetch('/api/levels', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify(levels, null, 2)
+    });
+    if (res.ok) setStatus('✓ Sauvegarde OK');
+    else throw 0;
+  } catch { setStatus('Erreur de sauvegarde'); }
+}
+window.saveLevels = saveLevels; window.loadLevels = loadLevels;
+
+function setStatus(msg) { document.getElementById('status').textContent = msg; }
+
+loadLevels();
+</script>
+</body>
+</html>

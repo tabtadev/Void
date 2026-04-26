@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Void — Dev Menu</title>
+<style>
+  :root {
+    --bg: #0d0d1a; --panel: #1a1a2e; --border: #2a2a4e;
+    --accent: #44ccff; --text: #e0e0e0; --muted: #888;
+    --green: #22cc66; --orange: #ffaa33;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg); color: var(--text);
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    display: flex; flex-direction: column; align-items: center;
+    justify-content: center; min-height: 100vh; padding: 32px;
+  }
+  h1 { color: var(--accent); font-size: 28px; margin-bottom: 8px; }
+  .subtitle { color: var(--muted); font-size: 14px; margin-bottom: 40px; }
+  .grid {
+    display: grid; grid-template-columns: repeat(auto-fit, 260px);
+    gap: 20px; justify-content: center; max-width: 860px; width: 100%;
+  }
+  a.card {
+    display: flex; flex-direction: column; align-items: center;
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 12px; padding: 28px 20px; text-decoration: none;
+    transition: border-color 0.2s, transform 0.15s;
+  }
+  a.card:hover { border-color: var(--accent); transform: translateY(-3px); }
+  .card-icon { font-size: 40px; margin-bottom: 12px; }
+  .card-title { font-size: 16px; font-weight: 600; color: var(--text); margin-bottom: 6px; }
+  .card-desc { font-size: 12px; color: var(--muted); text-align: center; line-height: 1.5; }
+  .card-badge {
+    margin-top: 10px; font-size: 10px; padding: 2px 10px;
+    border-radius: 4px; font-weight: 600; text-transform: uppercase;
+  }
+  .badge-ready { background: var(--green); color: #000; }
+  .badge-soon { background: var(--border); color: var(--muted); }
+
+  .shortcuts {
+    margin-top: 40px; font-size: 12px; color: var(--muted);
+    text-align: center; line-height: 2;
+  }
+  .shortcuts kbd {
+    background: var(--panel); border: 1px solid var(--border);
+    padding: 2px 8px; border-radius: 4px; font-family: monospace;
+    color: var(--accent);
+  }
+</style>
+</head>
+<body>
+
+<h1>Void &mdash; Dev Menu</h1>
+<p class="subtitle">Centre de commande &mdash; outils de developpement du jeu</p>
+
+<div class="grid">
+  <a class="card" href="/">
+    <div class="card-icon">&#127918;</div>
+    <div class="card-title">Jouer</div>
+    <div class="card-desc">Lancer le jeu en mode normal</div>
+    <span class="card-badge badge-ready">Pret</span>
+  </a>
+
+  <a class="card" href="/map-editor.html">
+    <div class="card-icon">&#128506;</div>
+    <div class="card-title">Map Editor</div>
+    <div class="card-desc">Peindre des tiles, definir les collisions, sauvegarder en JSON</div>
+    <span class="card-badge badge-ready">Pret</span>
+  </a>
+
+  <a class="card" href="#" onclick="return false" style="opacity:0.4; cursor:default;">
+    <div class="card-icon">&#9876;</div>
+    <div class="card-title">Wave Designer</div>
+    <div class="card-desc">Configurer les vagues d'ennemis visuellement (a venir)</div>
+    <span class="card-badge badge-soon">Bientot</span>
+  </a>
+
+  <a class="card" href="/level-editor.html">
+    <div class="card-icon">&#127942;</div>
+    <div class="card-title">Level Editor</div>
+    <div class="card-desc">Creer et configurer les niveaux : map, ennemis, difficulte, unlock</div>
+    <span class="card-badge badge-ready">Pret</span>
+  </a>
+
+  <a class="card" href="/entity-editor.html">
+    <div class="card-icon">&#128126;</div>
+    <div class="card-title">Entity Editor</div>
+    <div class="card-desc">Creer des entites + ajuster scale, hitbox et FPS du skin directement. Canvas anime + 2 cercles de hitbox.</div>
+    <span class="card-badge badge-ready">Pret</span>
+  </a>
+
+  <a class="card" href="#" onclick="return false" style="opacity:0.4; cursor:default;">
+    <div class="card-icon">&#128205;</div>
+    <div class="card-title">Entity Placer</div>
+    <div class="card-desc">Placer des entites sur la map pour le mode RPG (a venir)</div>
+    <span class="card-badge badge-soon">Bientot</span>
+  </a>
+</div>
+
+<div class="shortcuts">
+  <strong>Raccourcis in-game :</strong><br>
+  <kbd>F1</kbd> Debug mode &nbsp;
+  <kbd>F2</kbd> Hitbox overlay &nbsp;
+  <kbd>G</kbd> God mode &nbsp;
+  <kbd>L</kbd> Level up &nbsp;
+  <kbd>K</kbd> Kill all &nbsp;
+  <kbd>H</kbd> Full heal
+</div>
+
+</body>
+</html>

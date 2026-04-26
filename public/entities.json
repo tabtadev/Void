@@ -1,0 +1,156 @@
+[
+  {
+    "id": "player",
+    "name": "Player",
+    "category": 0,
+    "skin": "player_idle",
+    "animations": [
+      {
+        "key": "player_idle",
+        "skinKey": "player_idle",
+        "frameRate": 10
+      },
+      {
+        "key": "player_run",
+        "skinKey": "player_run",
+        "conditions": [
+          {
+            "field": "speed",
+            "op": ">",
+            "value": 0
+          }
+        ]
+      },
+      {
+        "key": "player_die",
+        "frames": [
+          "Assets/Player/die/player_die_00.png",
+          "Assets/Player/die/player_die_01.png",
+          "Assets/Player/die/player_die_02.png",
+          "Assets/Player/die/player_die_03.png",
+          "Assets/Player/die/player_die_04.png",
+          "Assets/Player/die/player_die_05.png",
+          "Assets/Player/die/player_die_06.png",
+          "Assets/Player/die/player_die_07.png",
+          "Assets/Player/die/player_die_08.png"
+        ],
+        "frameRate": 14
+      }
+    ],
+    "stats": {
+      "health": 100,
+      "maxHealth": 100,
+      "speed": 200,
+      "collisionRadius": 12
+    },
+    "weapon": {
+      "weaponIdx": 0,
+      "autoAttack": true
+    },
+    "hitboxRadius": 18,
+    "scale": 0.4,
+    "fallbackColor": "#4488ff",
+    "fallbackShape": "circle"
+  },
+  {
+    "id": "grunt",
+    "name": "Grunt",
+    "category": 1,
+    "skin": "bat_fly",
+    "animations": [
+      {
+        "key": "bat_fly",
+        "skinKey": "bat_fly"
+      },
+      {
+        "key": "bat_die",
+        "frames": [
+          "Assets/Player/Enemy/Bat/die/bat_die_00.png",
+          "Assets/Player/Enemy/Bat/die/bat_die_01.png",
+          "Assets/Player/Enemy/Bat/die/bat_die_02.png",
+          "Assets/Player/Enemy/Bat/die/bat_die_03.png",
+          "Assets/Player/Enemy/Bat/die/bat_die_04.png",
+          "Assets/Player/Enemy/Bat/die/bat_die_05.png",
+          "Assets/Player/Enemy/Bat/die/bat_die_06.png",
+          "Assets/Player/Enemy/Bat/die/bat_die_07.png"
+        ],
+        "frameRate": 12
+      }
+    ],
+    "stats": {
+      "health": 20,
+      "speed": 70,
+      "collisionRadius": 10,
+      "contactDamage": 5,
+      "xpReward": 5
+    },
+    "ai": {
+      "type": 3
+    },
+    "loot": [
+      {
+        "blueprintId": "xp_gem",
+        "chance": 1
+      }
+    ],
+    "scale": 0.5,
+    "hitboxRadius": 12,
+    "fallbackColor": "#aa44ff",
+    "fallbackShape": "diamond"
+  },
+  {
+    "id": "runner",
+    "name": "Runner",
+    "category": 1,
+    "skin": "bat_fly",
+    "animations": [
+      {
+        "key": "bat_fly",
+        "skinKey": "bat_fly"
+      }
+    ],
+    "stats": {
+      "health": 10,
+      "speed": 130,
+      "contactDamage": 3,
+      "xpReward": 3,
+      "collisionRadius": 10
+    },
+    "ai": {
+      "type": 3
+    },
+    "loot": [
+      {
+        "blueprintId": "xp_gem",
+        "chance": 1
+      }
+    ],
+    "fallbackColor": "#ff7722",
+    "fallbackShape": "diamond"
+  },
+  {
+    "id": "xp_gem",
+    "name": "XP Gem",
+    "category": 3,
+    "stats": {
+      "xpReward": 5,
+      "collisionRadius": 5
+    },
+    "interaction": {
+      "type": "pickup"
+    },
+    "fallbackColor": "#44ff88",
+    "fallbackShape": "diamond"
+  },
+  {
+    "id": "projectile_default",
+    "name": "Default Projectile",
+    "category": 5,
+    "stats": {
+      "damage": 10,
+      "collisionRadius": 4
+    },
+    "fallbackColor": "#ffee44",
+    "fallbackShape": "circle"
+  }
+]
